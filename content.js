@@ -379,11 +379,28 @@
 
   function isPromotedPost(article) {
     if (article.matches('[role="article"][data-href][aria-labelledby]')) {
-      return article.getAttribute("aria-labelledby").split(/\s+/).some((id) => {
-        if (!id.endsWith("-promoted")) return false;
-        const marker = document.getElementById(id);
-        return marker && article.contains(marker) && marker.textContent.trim() !== "";
-      });
+      const landmarkIds = article.getAttribute("aria-labelledby").split(/\s+/);
+      const landmark = (suffix) => {
+        const id = landmarkIds.find((value) => value.endsWith(suffix));
+        const element = id ? document.getElementById(id) : null;
+        return element && article.contains(element) ? element : null;
+      };
+      if (landmark("-promoted")?.textContent.trim()) return true;
+      // Some sponsored cards omit the disclosure and timestamp. Require an
+      // ad-click identifier in the post's own attachments, never its text.
+      if (landmark("-time")) return false;
+      const attachments = landmark("-attachments");
+      return [...(attachments?.querySelectorAll('a[href*="twclid="]') ?? [])].some(
+        (link) => {
+          if (link.closest(POST_SELECTOR) !== article) return false;
+          try {
+            const url = new URL(link.getAttribute("href"), location.origin);
+            return /^https?:$/.test(url.protocol) && Boolean(url.searchParams.get("twclid"));
+          } catch {
+            return false;
+          }
+        }
+      );
     }
 
     return [...article.querySelectorAll("span")].some(
@@ -475,7 +492,7 @@
     subtree: true,
     characterData: true,
     attributes: true,
-    attributeFilter: ["aria-labelledby", "data-href", "data-open"]
+    attributeFilter: ["aria-labelledby", "data-href", "data-open", "href", "id"]
   });
   interfaceReadyTimer = window.setInterval(scheduleInterfaceReveal, 25);
   scheduleAdScan();

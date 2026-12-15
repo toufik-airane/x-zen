@@ -3,6 +3,14 @@
 All notable changes to x-zen are documented here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- Hide redesigned sponsored cards that omit their disclosure and timestamp but
+  carry an ad-click identifier in their own attachments. Preserve timestamped
+  organic posts, quoted posts, and tracking links appearing only in post text.
+- Rescan ad classification when card links or accessible landmark IDs change,
+  restoring visibility when a virtual row is reused for an ordinary post.
+
 ## 1.1.0 — 2026-12-15
 
 - Expand the feed-width range to 560–1,200 pixels and use a 900-pixel default

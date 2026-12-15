@@ -7,7 +7,7 @@ const contentSource = await readFile(
   "utf8"
 );
 
-function createContentHarness({ pathname = "/home", pendingPosts } = {}) {
+function createContentHarness({ pathname = "/home", pendingPosts, posts = [], landmarks = new Map() } = {}) {
   let documentClickHandler;
   let homeClicks = 0;
   let reloads = 0;
@@ -52,6 +52,7 @@ function createContentHarness({ pathname = "/home", pendingPosts } = {}) {
   const document = {
     body: null,
     documentElement,
+    getElementById(id) { return landmarks.get(id) ?? null; },
     addEventListener(type, handler) {
       if (type === "click") documentClickHandler = handler;
     },
@@ -63,7 +64,10 @@ function createContentHarness({ pathname = "/home", pendingPosts } = {}) {
       return null;
     },
     querySelectorAll(selector) {
-      if (selector.includes('article[data-testid="tweet"]')) adScans += 1;
+      if (selector.includes('article[data-testid="tweet"]')) {
+        adScans += 1;
+        return posts;
+      }
       return [];
     }
   };
@@ -122,6 +126,7 @@ function createContentHarness({ pathname = "/home", pendingPosts } = {}) {
   };
 
   vm.runInNewContext(contentSource, {
+    URL,
     Element: class Element {},
     MutationObserver,
     chrome,
@@ -215,6 +220,53 @@ assert.deepEqual(
     stopped: true
   }
 );
+
+function adFixture({ timestamp = false, promoted = "", href, nested = false, attachment = true } = {}) {
+  const attributes = new Set();
+  const landmarks = new Map();
+  const post = {
+    matches: () => true,
+    getAttribute: () => "post-promoted post-time post-text post-attachments",
+    contains: (element) => [...landmarks.values()].includes(element),
+    closest: () => null,
+    toggleAttribute(name, enabled) {
+      if (enabled) attributes.add(name);
+      else attributes.delete(name);
+    }
+  };
+  const link = {
+    href,
+    getAttribute() { return this.href; },
+    closest: () => nested ? {} : post
+  };
+  if (promoted) landmarks.set("post-promoted", { textContent: promoted });
+  if (timestamp) landmarks.set("post-time", { textContent: "1h" });
+  landmarks.set("post-text", { textContent: href ?? "" });
+  if (attachment) landmarks.set("post-attachments", {
+    querySelectorAll: () => href === undefined ? [] : [link]
+  });
+  const harness = createContentHarness({ posts: [post], landmarks });
+  harness.flushFrames();
+  return { harness, attributes, link };
+}
+
+const unlabeledAd = adFixture({ href: "https://example.com/?twclid=paid-click" });
+assert.equal(unlabeledAd.attributes.has("data-x-zen-ad"), true, "unlabeled sponsored card is hidden");
+unlabeledAd.link.href = "https://example.com/organic";
+unlabeledAd.harness.mutate();
+unlabeledAd.harness.flushFrames();
+assert.equal(unlabeledAd.attributes.has("data-x-zen-ad"), false, "recycled organic card is restored");
+assert.equal(adFixture({ promoted: "Ad" }).attributes.has("data-x-zen-ad"), true);
+for (const options of [
+  { timestamp: true, href: "https://example.com/?twclid=shared" },
+  { attachment: false, href: "https://example.com/?twclid=in-post-text" },
+  { nested: true, href: "https://example.com/?twclid=quoted" },
+  { href: "https://example.com/?twclid=" },
+  { href: "https://example.com/?other=twclid=fake" },
+  {}
+]) {
+  assert.equal(adFixture(options).attributes.has("data-x-zen-ad"), false, "organic or quoted content stays visible");
+}
 
 const quietFeed = createContentHarness();
 quietFeed.flushFrames();
