@@ -5,7 +5,9 @@
   const SCAN_DELAY_MS = 140;
   const DISCONNECTED_GRACE_MS = 2000;
   const TOP_READING_OFFSET_PX = 96;
-  const { getAnchorLabel } = globalThis.X_ZEN_OUTLINE_LABELS;
+  const { getAnchorLabel, getPostLandmark } = globalThis.X_ZEN_OUTLINE_LABELS;
+  const POST_SELECTOR =
+    'article[data-testid="tweet"], [role="article"][data-href]';
   const entriesByKey = new Map();
   const outlineEntries = [];
   const fallbackKeys = new WeakMap();
@@ -16,23 +18,32 @@
   let activeFrame;
   let currentEntry;
 
+  function isPromoted(article) {
+    return (
+      article.hasAttribute("data-x-zen-ad") ||
+      Boolean(getPostLandmark(article, "promoted")?.textContent.trim())
+    );
+  }
+
   function isTrackable(article) {
     return (
       article.isConnected &&
-      !article.hasAttribute("data-x-zen-ad") &&
-      Boolean(article.closest('[data-testid="primaryColumn"]'))
+      !isPromoted(article) &&
+      Boolean(article.closest('[data-testid="primaryColumn"], main')) &&
+      !article.parentElement?.closest(POST_SELECTOR)
     );
   }
 
   function getTrackableArticles() {
-    return [
-      ...document.querySelectorAll(
-        '[data-testid="primaryColumn"] article[data-testid="tweet"]'
-      )
-    ].filter(isTrackable);
+    return [...document.querySelectorAll(POST_SELECTOR)].filter(isTrackable);
   }
 
   function getArticleKey(article) {
+    const ownStatusId = article
+      .getAttribute("data-href")
+      ?.match(/\/status\/(\d+)/)?.[1];
+    if (ownStatusId) return `status:${ownStatusId}`;
+
     const statusLink =
       article.querySelector('a[href*="/status/"] time')?.closest("a") ??
       article.querySelector('a[href*="/status/"]');
@@ -89,7 +100,10 @@
   }
 
   function rememberPosition(entry) {
-    if (!isTrackable(entry.article)) return;
+    if (
+      !isTrackable(entry.article) ||
+      getArticleKey(entry.article) !== entry.key
+    ) return;
     const rect = entry.article.getBoundingClientRect();
     entry.lastKnownTop = window.scrollY + rect.top;
   }
@@ -122,7 +136,8 @@
     if (!entry) return;
 
     const label = entry.button.querySelector(".x-zen-outline-label").textContent;
-    button.querySelector(".x-zen-outline-label").textContent = label;
+    const labelElement = button.querySelector(".x-zen-outline-label");
+    if (labelElement.textContent !== label) labelElement.textContent = label;
     button.setAttribute("aria-label", `Current post: ${label}`);
     button.title = label;
     button.dataset.active = "true";
@@ -169,7 +184,10 @@
     let nearestDistance = Number.POSITIVE_INFINITY;
 
     for (const entry of outlineEntries) {
-      if (!isTrackable(entry.article)) continue;
+      if (
+        !isTrackable(entry.article) ||
+        getArticleKey(entry.article) !== entry.key
+      ) continue;
       rememberPosition(entry);
       const rect = entry.article.getBoundingClientRect();
       const distance =
@@ -246,7 +264,7 @@
     let nextCleanupDelay = Number.POSITIVE_INFINITY;
     const now = Date.now();
     for (const entry of [...outlineEntries]) {
-      if (entry.article?.hasAttribute("data-x-zen-ad")) {
+      if (isPromoted(entry.article)) {
         removeEntry(entry);
         continue;
       }
@@ -292,13 +310,24 @@
     }
   }
 
-  const observer = new MutationObserver(scheduleScan);
-  observer.observe(document.documentElement, {
+  const observer = new MutationObserver((records) => {
+    if (records.some(({ target }) => {
+      const element = target.nodeType === 1 ? target : target.parentElement;
+      return !element?.closest('[id^="x-zen-"]');
+    })) scheduleScan();
+  });
+  const observerOptions = {
     attributes: true,
-    attributeFilter: ["data-x-zen-ad"],
+    attributeFilter: ["data-x-zen-ad", "data-href", "aria-labelledby", "id"],
+    characterData: true,
     childList: true,
     subtree: true
-  });
+  };
+
+  function resumeOutline() {
+    observer.observe(document.documentElement, observerOptions);
+    scheduleScan();
+  }
 
   window.addEventListener("scroll", scheduleActiveUpdate, { passive: true });
   window.addEventListener("resize", scheduleActiveUpdate, { passive: true });
@@ -307,10 +336,15 @@
     () => {
       observer.disconnect();
       window.clearTimeout(scanTimer);
+      scanTimer = undefined;
       window.clearTimeout(staleCleanupTimer);
+      staleCleanupTimer = undefined;
       if (activeFrame !== undefined) window.cancelAnimationFrame(activeFrame);
-    },
-    { once: true }
+      activeFrame = undefined;
+    }
   );
-  scheduleScan();
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) resumeOutline();
+  });
+  resumeOutline();
 })();

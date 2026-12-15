@@ -13,29 +13,30 @@
         <div class="eyebrow">X-ZEN</div>
       </div>
       <h1>Quiet the noise.</h1>
-      <p>Clean up the desktop X timeline without reading or sending account data.</p>
+      <p>More room to read. Changes apply to your open X tabs.</p>
 
       <label class="setting" for="hide-right-rail">
         <span>
           <strong>Remove right rail</strong>
           <small>Hides Live on X, Today’s News, and What’s happening.</small>
         </span>
-        <input id="hide-right-rail" type="checkbox" role="switch">
+        <input id="hide-right-rail" type="checkbox" role="switch" disabled>
       </label>
 
       <section class="width-control" aria-labelledby="feed-width-label">
         <div class="width-heading">
           <strong id="feed-width-label">Feed width</strong>
-          <output id="feed-width-value" for="feed-width">720 px</output>
+          <output id="feed-width-value" for="feed-width">900 px</output>
         </div>
         <input
           id="feed-width"
           type="range"
           aria-labelledby="feed-width-label"
           min="560"
-          max="900"
+          max="1200"
           step="20"
-          value="720"
+          value="900"
+          disabled
         >
         <div class="range-labels" aria-hidden="true">
           <span>Compact</span>
@@ -43,40 +44,26 @@
         </div>
       </section>
 
-      <div class="feature">
-        <strong>5-second Home cooldown</strong>
-        <small>A translucent X-style refresh control blocks rapid clicks and shakes.</small>
-      </div>
-
-      <div class="feature">
-        <strong>Ad and Grok cleanup</strong>
-        <small>Removes promoted posts, Grok controls, and the Chat drawer.</small>
-      </div>
-
-      <div class="feature">
-        <strong>Minimal navigation</strong>
-        <small>Keeps the account avatar and a translucent Home control.</small>
-      </div>
-
-      <div class="feature">
-        <strong>Pomodoro</strong>
-        <small>A local clock and persistent 15, 30, or 45-minute timer.</small>
-      </div>
-
-      <div class="feature">
-        <strong>Keyboard controls</strong>
-        <small>Alt/Option + R refreshes, P starts or pauses, and 1/2/3 selects 15/30/45 minutes.</small>
-      </div>
-
-      <div class="feature">
-        <strong>Tweet outline</strong>
-        <small>A current-feed post map that grows to half the screen, then scrolls.</small>
-      </div>
-
-      <div class="feature">
-        <strong>Local weather</strong>
-        <small>Opt-in current conditions powered by Open-Meteo.</small>
-      </div>
+      <section class="width-control" aria-labelledby="post-text-size-label">
+        <div class="width-heading">
+          <strong id="post-text-size-label">Post text size</strong>
+          <output id="post-text-size-value" for="post-text-size">18 px</output>
+        </div>
+        <input
+          id="post-text-size"
+          type="range"
+          aria-labelledby="post-text-size-label"
+          min="15"
+          max="24"
+          step="1"
+          value="18"
+          disabled
+        >
+        <div class="range-labels" aria-hidden="true">
+          <span>Small</span>
+          <span>Large</span>
+        </div>
+      </section>
 
       <div id="status" aria-live="polite"></div>
     </main>

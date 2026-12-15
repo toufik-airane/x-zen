@@ -13,6 +13,8 @@
   let observedPomodoro;
   let positionFrame;
   let requestRevision = 0;
+  let activeRequest;
+  let statusMessage = "";
   let weatherTimer;
   let widgetResizeObserver;
 
@@ -91,7 +93,7 @@
     return `Updated ${minutes} min ago`;
   }
 
-  function render(message = "") {
+  function render() {
     const widget = document.querySelector("#x-zen-weather");
     if (!widget) return;
 
@@ -101,7 +103,7 @@
     widget.querySelector(".x-zen-weather-current").hidden = !data;
     widget.querySelector(".x-zen-weather-disable").hidden = !weatherState.enabled;
     widget.querySelector(".x-zen-weather-status").textContent =
-      message || (loading ? "Updating" : data ? relativeUpdateTime(data.updatedAt) : "Opt in");
+      statusMessage || (loading ? "Updating" : data ? relativeUpdateTime(data.updatedAt) : "Opt in");
 
     if (data) {
       widget.querySelector(".x-zen-weather-temperature").textContent = `${Math.round(data.temperature)}°`;
@@ -123,7 +125,7 @@
     });
   }
 
-  async function lookupPlace(latitude, longitude) {
+  async function lookupPlace(latitude, longitude, signal) {
     // Best-effort: a missing city label should never break the forecast.
     try {
       const query = new URLSearchParams({
@@ -132,7 +134,8 @@
         localityLanguage: "en"
       });
       const response = await fetch(
-        `https://api.bigdatacloud.net/data/reverse-geocode-client?${query}`
+        `https://api.bigdatacloud.net/data/reverse-geocode-client?${query}`,
+        { signal }
       );
       if (!response.ok) return "";
       const payload = await response.json();
@@ -151,12 +154,18 @@
   async function updateWeather() {
     if (loading) return;
     const requestedRevision = ++requestRevision;
+    const controller = new AbortController();
+    activeRequest = controller;
+    let timeout;
+    statusMessage = "";
+    weatherState.enabled = true;
     loading = true;
     render();
 
     try {
       const position = await getPosition();
       if (requestedRevision !== requestRevision) return;
+      timeout = window.setTimeout(() => controller.abort(), 12000);
       const query = new URLSearchParams({
         current: "temperature_2m,apparent_temperature,weather_code",
         daily: "temperature_2m_max,temperature_2m_min",
@@ -166,7 +175,9 @@
         temperature_unit: "celsius",
         timezone: "auto"
       });
-      const response = await fetch(`https://api.open-meteo.com/v1/forecast?${query}`);
+      const response = await fetch(`https://api.open-meteo.com/v1/forecast?${query}`, {
+        signal: controller.signal
+      });
       if (requestedRevision !== requestRevision) return;
       if (!response.ok) throw new Error(`Weather request failed: ${response.status}`);
       const payload = await response.json();
@@ -180,7 +191,8 @@
         weatherCode: payload.current?.weather_code,
         place: await lookupPlace(
           Number(position.coords.latitude.toFixed(2)),
-          Number(position.coords.longitude.toFixed(2))
+          Number(position.coords.longitude.toFixed(2)),
+          controller.signal
         )
       });
       if (!data) throw new Error("Weather response was incomplete");
@@ -191,11 +203,14 @@
         .set({ [STORAGE_KEY]: weatherState })
         .catch(() => {});
     } catch (error) {
+      if (requestedRevision !== requestRevision) return;
       if (!weatherState.data) weatherState.enabled = false;
-      render(error?.code === 1 ? "Location access is off" : "Weather unavailable");
+      statusMessage = error?.code === 1 ? "Location access is off" : "Weather unavailable";
     } finally {
+      window.clearTimeout(timeout);
       if (requestedRevision === requestRevision) {
         loading = false;
+        activeRequest = undefined;
         render();
       }
     }
@@ -203,10 +218,13 @@
 
   async function disableWeather() {
     requestRevision += 1;
+    activeRequest?.abort();
+    activeRequest = undefined;
+    statusMessage = "";
     loading = false;
     weatherState = { data: null, enabled: false };
-    await chrome.storage.local.remove(STORAGE_KEY).catch(() => {});
     render();
+    await chrome.storage.local.remove(STORAGE_KEY).catch(() => {});
   }
 
   function ensureWidget() {
@@ -276,6 +294,9 @@
   chrome.storage.onChanged.addListener((changes, areaName) => {
     if (areaName !== "local" || !changes[STORAGE_KEY]) return;
     requestRevision += 1;
+    activeRequest?.abort();
+    activeRequest = undefined;
+    statusMessage = "";
     loading = false;
     weatherState = {
       data: sanitizeData(changes[STORAGE_KEY].newValue?.data),
@@ -292,13 +313,15 @@
   window.addEventListener("resize", scheduleWidgetPosition, { passive: true });
   window.addEventListener(
     "pagehide",
-    () => {
+    (event) => {
+      if (event.persisted) return;
+      requestRevision += 1;
+      activeRequest?.abort();
       bootObserver.disconnect();
       widgetResizeObserver?.disconnect();
       if (positionFrame !== undefined) window.cancelAnimationFrame(positionFrame);
       window.clearInterval(weatherTimer);
-    },
-    { once: true }
+    }
   );
   bootWidgets();
   weatherTimer = window.setInterval(() => {

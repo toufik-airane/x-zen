@@ -7,11 +7,18 @@ const contentSource = await readFile(
   "utf8"
 );
 
-async function runHomeClick({ pathname = "/home", pendingPosts }) {
+function createContentHarness({ pathname = "/home", pendingPosts } = {}) {
   let documentClickHandler;
   let homeClicks = 0;
   let reloads = 0;
   const observerCallbacks = new Set();
+  const windowListeners = new Map();
+  const navigationListeners = new Map();
+  const frames = new Map();
+  const intervals = new Map();
+  const timers = new Map();
+  let nextTimer = 1;
+  let adScans = 0;
 
   const pendingPostsButton = {
     click() {}
@@ -32,12 +39,14 @@ async function runHomeClick({ pathname = "/home", pendingPosts }) {
       homeClicks += 1;
       if (pendingPosts === "after-home-click" && !pendingPostsLabel) {
         pendingPostsLabel = createPendingPostsLabel();
-        for (const callback of observerCallbacks) callback();
+        for (const callback of observerCallbacks) callback([{ target: documentElement }]);
       }
     }
   };
   const documentElement = {
     dataset: {},
+    nodeType: 1,
+    closest() { return null; },
     style: { setProperty() {} }
   };
   const document = {
@@ -53,23 +62,37 @@ async function runHomeClick({ pathname = "/home", pendingPosts }) {
       if (selector.includes("AppTabBar_Home_Link")) return homeLink;
       return null;
     },
-    querySelectorAll() {
+    querySelectorAll(selector) {
+      if (selector.includes('article[data-testid="tweet"]')) adScans += 1;
       return [];
     }
   };
   const window = {
-    addEventListener() {},
-    cancelAnimationFrame() {},
-    clearInterval() {},
-    clearTimeout() {},
-    requestAnimationFrame() {
-      return 1;
+    addEventListener(type, handler) {
+      windowListeners.set(type, handler);
     },
-    setInterval() {
-      return 1;
+    navigation: {
+      addEventListener(type, handler) {
+        navigationListeners.set(type, handler);
+      }
     },
-    setTimeout() {
-      return 1;
+    cancelAnimationFrame(id) { frames.delete(id); },
+    clearInterval(id) { intervals.delete(id); },
+    clearTimeout(id) { timers.delete(id); },
+    requestAnimationFrame(callback) {
+      const id = nextTimer++;
+      frames.set(id, callback);
+      return id;
+    },
+    setInterval(callback) {
+      const id = nextTimer++;
+      intervals.set(id, callback);
+      return id;
+    },
+    setTimeout(callback) {
+      const id = nextTimer++;
+      timers.set(id, callback);
+      return id;
     }
   };
   const chrome = {
@@ -92,6 +115,11 @@ async function runHomeClick({ pathname = "/home", pendingPosts }) {
       observerCallbacks.add(this.callback);
     }
   }
+  const location = {
+    assign() {},
+    pathname,
+    reload() { reloads += 1; }
+  };
 
   vm.runInNewContext(contentSource, {
     Element: class Element {},
@@ -109,40 +137,55 @@ async function runHomeClick({ pathname = "/home", pendingPosts }) {
         storageKey: "settings"
       }
     },
-    location: {
-      assign() {},
-      pathname,
-      reload() {
-        reloads += 1;
-      }
-    },
+    location,
     window
   });
 
-  assert.equal(typeof documentClickHandler, "function");
-  let prevented = false;
-  let stopped = false;
-  documentClickHandler({
-    altKey: false,
-    button: 0,
-    ctrlKey: false,
-    metaKey: false,
-    shiftKey: false,
-    preventDefault() {
-      prevented = true;
+  return {
+    documentElement,
+    intervals,
+    get adScans() { return adScans; },
+    get homeClicks() { return homeClicks; },
+    navigate(path, type = "currententrychange") {
+      location.pathname = path;
+      (type === "popstate" ? windowListeners : navigationListeners).get(type)?.({});
     },
-    stopImmediatePropagation() {
-      stopped = true;
+    dispatch(type, event) { windowListeners.get(type)?.(event); },
+    mutate(target = documentElement) {
+      for (const callback of observerCallbacks) callback([{ target }]);
     },
-    target: {
-      closest(selector) {
-        return selector.includes("AppTabBar_Home_Link") ? homeLink : null;
-      }
+    addPendingPosts() { pendingPostsLabel = createPendingPostsLabel(); },
+    flushFrames() {
+      const pending = [...frames.values()];
+      frames.clear();
+      for (const callback of pending) callback();
+    },
+    async clickHome() {
+      assert.equal(typeof documentClickHandler, "function");
+      let prevented = false;
+      let stopped = false;
+      documentClickHandler({
+        altKey: false,
+        button: 0,
+        ctrlKey: false,
+        metaKey: false,
+        shiftKey: false,
+        preventDefault() { prevented = true; },
+        stopImmediatePropagation() { stopped = true; },
+        target: {
+          closest(selector) {
+            return selector.includes("AppTabBar_Home_Link") ? homeLink : null;
+          }
+        }
+      });
+      await new Promise((resolve) => setImmediate(resolve));
+      return { homeClicks, prevented, reloads, stopped };
     }
-  });
-  await new Promise((resolve) => setImmediate(resolve));
+  };
+}
 
-  return { homeClicks, prevented, reloads, stopped };
+async function runHomeClick(options) {
+  return createContentHarness(options).clickHome();
 }
 
 assert.deepEqual(await runHomeClick({ pendingPosts: true }), {
@@ -172,5 +215,47 @@ assert.deepEqual(
     stopped: true
   }
 );
+
+const quietFeed = createContentHarness();
+quietFeed.flushFrames();
+const initialScans = quietFeed.adScans;
+const widget = {
+  nodeType: 1,
+  closest: () => ({ id: "x-zen-pomodoro" })
+};
+quietFeed.mutate(widget);
+quietFeed.mutate({ nodeType: 3, parentElement: widget });
+quietFeed.flushFrames();
+assert.equal(quietFeed.adScans, initialScans, "widget ticks must not rescan posts");
+quietFeed.mutate();
+quietFeed.flushFrames();
+assert.equal(quietFeed.adScans, initialScans + 1, "feed changes must still scan posts");
+
+const routeOnly = createContentHarness();
+routeOnly.navigate("/author/status/123/photo/1");
+assert.equal(routeOnly.documentElement.dataset.xZenMediaViewer, "true");
+routeOnly.navigate("/home", "popstate");
+assert.equal(
+  routeOnly.documentElement.dataset.xZenMediaViewer,
+  "false",
+  "history navigation without DOM mutations must clear media-viewer styling"
+);
+
+const pendingRoute = createContentHarness();
+await pendingRoute.clickHome();
+pendingRoute.navigate("/notifications");
+pendingRoute.navigate("/home");
+pendingRoute.addPendingPosts();
+pendingRoute.mutate();
+assert.equal(pendingRoute.homeClicks, 1, "leaving Home cancels a pending refresh");
+
+const restored = createContentHarness();
+restored.dispatch("pagehide", { persisted: true });
+assert.equal(restored.intervals.size, 0);
+restored.dispatch("pageshow", { persisted: true });
+assert.equal(restored.intervals.size, 1, "restored pages must resume UI readiness checks");
+restored.dispatch("pagehide", { persisted: true });
+restored.dispatch("pageshow", { persisted: true });
+assert.equal(restored.intervals.size, 1, "repeated restores must not multiply readiness checks");
 
 console.log("content refresh tests passed.");

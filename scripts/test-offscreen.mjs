@@ -3,67 +3,67 @@ import { readFile } from "node:fs/promises";
 import vm from "node:vm";
 
 const listeners = { message: [] };
-const calls = { pause: 0, play: 0 };
-let failNextPlay = false;
-
+const calls = { pause: 0, play: 0, errors: [] };
+const pendingPlays = [];
+let audio;
 class AudioMock {
-  constructor() {
+  constructor(url) {
+    audio = this;
+    this.url = url;
     this.currentTime = 9;
+    this.paused = true;
     this.preload = "";
   }
-
-  pause() {
-    calls.pause += 1;
-  }
-
-  async play() {
-    if (failNextPlay) {
-      failNextPlay = false;
-      throw new Error("playback blocked");
-    }
-    calls.play += 1;
+  pause() { calls.pause++; this.paused = true; }
+  play() {
+    calls.play++;
+    this.paused = false;
+    return new Promise((resolve, reject) => pendingPlays.push({ resolve, reject }));
   }
 }
-
 const chrome = {
   runtime: {
-    getURL(path) {
-      return `chrome-extension://test/${path}`;
-    },
-    onMessage: {
-      addListener(listener) {
-        listeners.message.push(listener);
-      }
-    }
+    getURL: (path) => `chrome-extension://test/${path}`,
+    onMessage: { addListener(listener) { listeners.message.push(listener); } }
   }
 };
 const source = await readFile(new URL("../offscreen.js", import.meta.url), "utf8");
-vm.runInContext(source, vm.createContext({ Audio: AudioMock, chrome, console }));
+vm.runInNewContext(source, { Audio: AudioMock, chrome, console: { error: (...args) => calls.errors.push(args) } });
+const flush = () => new Promise((resolve) => setImmediate(resolve));
+const play = () => listeners.message[0]({ type: "x-zen-play-hourly-bell" });
+const stop = () => listeners.message[0]({ type: "x-zen-stop-hourly-bell" });
 
-function flushTasks() {
-  return new Promise((resolve) => setImmediate(resolve));
-}
+assert.equal(audio.url, "chrome-extension://test/assets/audio/hourly-bell.mp3");
+play();
+assert.equal(calls.play, 1);
+assert.equal(audio.currentTime, 0, "playback must start at the beginning of the actual audio element");
+pendingPlays[0].resolve();
+await flush();
+audio.currentTime = 5;
+stop();
+assert.equal(audio.paused, true);
+assert.equal(audio.currentTime, 0, "stop must rewind the actual audio element");
 
-listeners.message[0]({ type: "x-zen-play-hourly-bell" });
-await flushTasks();
-assert.equal(calls.play, 1, "a play message must start playback");
+play();
+stop();
+pendingPlays[1].reject(new Error("interrupted by pause"));
+await flush();
+assert.equal(audio.paused, true);
+assert.equal(calls.errors.length, 0, "cancellation errors must not be logged as playback failures");
 
-listeners.message[0]({ type: "x-zen-stop-hourly-bell" });
-assert.equal(calls.pause >= 1, true, "a stop message must pause audio");
-assert.equal(vm.runInContext("audio.currentTime", vm.createContext({ audio: { currentTime: 0 } })), 0);
+play();
+play();
+pendingPlays[2].reject(new Error("interrupted by newer playback"));
+pendingPlays[3].reject(new Error("playback blocked"));
+await flush();
+assert.equal(calls.errors.length, 1, "only the current playback error should be reported");
+assert.match(calls.errors[0][0], /could not play/);
+assert.equal(calls.errors[0][1].message, "playback blocked");
 
-const pausesBeforeRestart = calls.pause;
-listeners.message[0]({ type: "x-zen-play-hourly-bell" });
-listeners.message[0]({ type: "x-zen-stop-hourly-bell" });
-await flushTasks();
-assert.ok(
-  calls.pause >= pausesBeforeRestart + 1,
-  "a stop racing a play must silence it"
-);
-
-failNextPlay = true;
-listeners.message[0]({ type: "x-zen-play-hourly-bell" });
-await flushTasks();
-listeners.message[0]({ type: "x-zen-stop-hourly-bell" });
-await flushTasks();
-console.log("x-zen offscreen audio tests passed.");
+play();
+pendingPlays[4].resolve();
+await flush();
+assert.equal(calls.play, 5, "playback must remain usable after a rejection");
+stop();
+assert.equal(audio.paused, true);
+console.log("x-zen offscreen audio behavior tests passed.");

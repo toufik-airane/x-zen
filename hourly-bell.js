@@ -6,8 +6,11 @@
   const PREVIEW_MESSAGE = "x-zen-preview-hourly-bell";
   const WAKE_MESSAGE = "x-zen-wake-hourly-bell";
   let enabled = false;
+  let initialized = false;
+  let stateRevision = 0;
 
   function render(button) {
+    button.disabled = !initialized;
     button.dataset.enabled = String(enabled);
     button.setAttribute("aria-pressed", String(enabled));
     button.setAttribute(
@@ -20,14 +23,22 @@
   }
 
   async function toggle(button) {
-    enabled = !enabled;
+    const previous = enabled;
+    const requestedEnabled = !enabled;
+    const revision = ++stateRevision;
+    enabled = requestedEnabled;
     render(button);
-    await chrome.storage.session
-      .set({ [ENABLED_KEY]: enabled })
-      .catch((error) => {
-        console.error("x-zen could not save the bell setting", error);
-      });
-    if (enabled) {
+    try {
+      await chrome.storage.session.set({ [ENABLED_KEY]: requestedEnabled });
+    } catch (error) {
+      if (revision === stateRevision) {
+        enabled = previous;
+        render(button);
+      }
+      console.error("x-zen could not save the bell setting", error);
+      return;
+    }
+    if (requestedEnabled && enabled && revision === stateRevision) {
       try {
         await chrome.runtime.sendMessage({ type: PREVIEW_MESSAGE });
       } catch (error) {
@@ -80,14 +91,17 @@
     }
   }
 
+  const initialRevision = stateRevision;
   void readEnabled().then((stored) => {
-    enabled = stored;
+    if (initialRevision === stateRevision) enabled = stored;
+    initialized = true;
     const button = ensureButton();
     if (button) render(button);
   });
 
   chrome.storage.onChanged.addListener((changes, areaName) => {
     if (areaName !== "session" || !changes[ENABLED_KEY]) return;
+    if (!initialized || enabled !== (changes[ENABLED_KEY].newValue === true)) stateRevision += 1;
     enabled = changes[ENABLED_KEY].newValue === true;
     const button = ensureButton();
     if (button) render(button);

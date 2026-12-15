@@ -1,11 +1,12 @@
-/* X uses data-testid attributes for stable application landmarks. */
+/* X currently serves both data-testid and semantic app-frame layouts. */
+html[data-x-zen-hide-right-rail="true"] [data-app-frame] main + aside,
 html[data-x-zen-hide-right-rail="true"] [data-testid="sidebarColumn"] {
   display: none !important;
 }
 
 html[data-x-zen-hide-right-rail="true"] {
   --x-zen-responsive-feed-width: min(
-    var(--x-zen-feed-width, 720px),
+    var(--x-zen-feed-width, 900px),
     calc(100vw - 352px)
   );
   --x-zen-gadget-width: clamp(
@@ -22,17 +23,63 @@ html[data-x-zen-hide-right-rail="true"] {
   );
 }
 
+/* X may keep body one viewport tall while its timeline overflows it. */
 html[data-x-zen-hide-right-rail="true"] body {
+  background: transparent !important;
+}
+
+html[data-x-zen-hide-right-rail="true"]::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
   background-color: #06100c !important;
   background-image:
     linear-gradient(rgb(0 0 0 / 42%), rgb(0 0 0 / 60%)),
     radial-gradient(circle at 8% 26%, rgb(38 166 91 / 22%), transparent 34%),
     radial-gradient(circle at 92% 70%, rgb(16 185 129 / 16%), transparent 38%),
     var(--x-zen-peaceful-background) !important;
-  background-attachment: fixed !important;
   background-position: center !important;
   background-repeat: no-repeat !important;
   background-size: cover !important;
+}
+
+/* The app-frame layout owns its column width through this custom property. */
+html[data-x-zen-hide-right-rail="true"] [data-app-frame] {
+  --x-main-column-width: var(--x-zen-responsive-feed-width);
+  --x-timeline-max-width: var(--x-zen-responsive-feed-width);
+  max-width: none !important;
+}
+
+html[data-x-zen-hide-right-rail="true"] [data-app-frame] > div:has(> [data-app-frame-nav]) {
+  display: block !important;
+}
+
+html[data-x-zen-hide-right-rail="true"] [data-app-frame] div:has(> main) {
+  display: block !important;
+  width: var(--x-zen-responsive-feed-width);
+  max-width: 100%;
+  margin-inline: auto;
+}
+
+html[data-x-zen-hide-right-rail="true"] [data-app-frame] main {
+  background: var(--x-bg-primary);
+}
+
+[data-app-frame-nav],
+[data-app-frame-nav] > div {
+  width: 0 !important;
+  min-width: 0 !important;
+  overflow: visible !important;
+}
+
+[data-app-frame-nav] > div > :not(:has(button[aria-label="Account menu"])) {
+  display: none !important;
+}
+
+[data-app-frame-nav] {
+  height: 0;
 }
 
 /* Build the extension chrome off-screen, then reveal it as one stable group. */
@@ -42,6 +89,7 @@ html:not([data-x-zen-ui-ready="true"]) #x-zen-sound,
 html:not([data-x-zen-ui-ready="true"]) #x-zen-outline,
 html:not([data-x-zen-ui-ready="true"]) #x-zen-pomodoro,
 html:not([data-x-zen-ui-ready="true"]) #x-zen-weather,
+html:not([data-x-zen-ui-ready="true"]) [data-app-frame-nav] button[aria-label="Account menu"],
 html:not([data-x-zen-ui-ready="true"])
   header[role="banner"]
   [data-testid="SideNav_AccountSwitcher_Button"] {
@@ -56,12 +104,17 @@ html[data-x-zen-media-viewer="true"] body {
   background-image: none !important;
 }
 
+html[data-x-zen-media-viewer="true"]::before {
+  display: none;
+}
+
 html[data-x-zen-media-viewer="true"] #x-zen-refresh,
 html[data-x-zen-media-viewer="true"] #x-zen-home,
 html[data-x-zen-media-viewer="true"] #x-zen-sound,
 html[data-x-zen-media-viewer="true"] #x-zen-outline,
 html[data-x-zen-media-viewer="true"] #x-zen-pomodoro,
 html[data-x-zen-media-viewer="true"] #x-zen-weather,
+html[data-x-zen-media-viewer="true"] [data-app-frame-nav] button[aria-label="Account menu"],
 html[data-x-zen-media-viewer="true"] header[role="banner"] [data-testid="SideNav_AccountSwitcher_Button"] {
   display: none !important;
 }
@@ -97,11 +150,21 @@ html[data-x-zen-hover-card="true"] #x-zen-weather {
   }
 }
 
-article[data-x-zen-ad] {
+/* Enlarge reading content, not X's navigation, dialogs, or composer. */
+[data-app-frame] main [data-navigation-stop] > article:not([role]) .text-lead[dir="auto"][lang],
+[data-app-frame] main [role="article"] [dir="auto"]:has(> [id$="-text"]),
+[data-testid="primaryColumn"] [data-testid="tweetText"] {
+  font-size: var(--x-zen-post-text-size, 18px) !important;
+  line-height: 1.5 !important;
+}
+
+[data-x-zen-ad] {
   display: none !important;
 }
 
 [data-testid="GrokDrawer"],
+[data-slot="xds-dock-window"]:has([aria-label="Expand Grok"], [aria-label="Chat"]),
+button:has(svg[data-icon="icon-logo-grok"]),
 a[href="/i/grok"][aria-label="Grok"],
 button[aria-label="Grok actions"] {
   display: none !important;
@@ -130,6 +193,7 @@ header[role="banner"] [data-testid="SideNav_NewTweet_Button"] {
   display: none !important;
 }
 
+[data-app-frame-nav] button[aria-label="Account menu"],
 header[role="banner"] [data-testid="SideNav_AccountSwitcher_Button"] {
   position: fixed !important;
   width: 64px !important;
@@ -145,7 +209,9 @@ header[role="banner"] [data-testid="SideNav_AccountSwitcher_Button"] {
 }
 
 header[role="banner"] [data-testid="SideNav_AccountSwitcher_Button"]
-  > :not(:has([data-testid*="UserAvatar"])) {
+  > :not(:has([data-testid*="UserAvatar"])),
+[data-app-frame-nav] button[aria-label="Account menu"]
+  > :not(:has(.x-avatar)) {
   display: none !important;
 }
 
@@ -193,7 +259,7 @@ header[role="banner"] [data-testid="SideNav_AccountSwitcher_Button"]
   left: min(
     calc(
       50vw +
-        var(--x-zen-responsive-feed-width, var(--x-zen-feed-width, 720px)) /
+        var(--x-zen-responsive-feed-width, var(--x-zen-feed-width, 900px)) /
         2 + 16px
     ),
     calc(100vw - 62px)
@@ -282,7 +348,7 @@ header[role="banner"] [data-testid="SideNav_AccountSwitcher_Button"]
   left: min(
     calc(
       50vw +
-        var(--x-zen-responsive-feed-width, var(--x-zen-feed-width, 720px)) /
+        var(--x-zen-responsive-feed-width, var(--x-zen-feed-width, 900px)) /
         2 + 16px
     ),
     calc(100vw - 156px)
@@ -440,6 +506,7 @@ header[role="banner"] [data-testid="SideNav_AccountSwitcher_Button"]
 
 .x-zen-clock {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
   gap: 8px;
@@ -450,7 +517,7 @@ header[role="banner"] [data-testid="SideNav_AccountSwitcher_Button"]
 
 .x-zen-clock-time {
   flex: none;
-  font-size: clamp(21px, 2vw, 27px);
+  font-size: 21px;
   font-variant-numeric: tabular-nums;
   font-weight: 700;
   letter-spacing: -0.04em;
@@ -707,23 +774,69 @@ header[role="banner"] [data-testid="SideNav_AccountSwitcher_Button"]
   }
 }
 
-@media (max-width: 859px) {
-  #x-zen-pomodoro,
-  #x-zen-weather {
-    padding: 11px;
+/* Restoring X's right rail must not put the focus tools over its feed. */
+html[data-x-zen-hide-right-rail="false"] {
+  --x-zen-gadget-width: 136px;
+  --x-zen-gadget-left: 16px;
+}
+
+html[data-x-zen-hide-right-rail="false"] #x-zen-outline {
+  display: none !important;
+}
+
+@media (min-width: 1072px) {
+  html[data-x-zen-hide-right-rail="false"] [data-app-frame] {
+    max-width: none !important;
+    padding-inline-start: 176px !important;
   }
 
-  .x-zen-clock-date {
-    display: none;
-  }
-
-  .x-zen-weather-consent p {
-    font-size: 11px;
+  html[data-x-zen-hide-right-rail="false"] header[role="banner"],
+  html[data-x-zen-hide-right-rail="false"] header[role="banner"] > div {
+    width: 176px !important;
+    min-width: 176px !important;
+    max-width: 176px !important;
+    flex: 0 0 176px !important;
   }
 }
 
+/* Give smaller windows to the feed instead of reserving two gadget rails. */
 @media (max-width: 1071px) {
-  .x-zen-weather-consent p {
-    display: none;
+  html[data-x-zen-hide-right-rail="true"] {
+    --x-zen-responsive-feed-width: min(
+      var(--x-zen-feed-width, 900px),
+      calc(100vw - 32px)
+    );
+  }
+
+  #x-zen-pomodoro,
+  #x-zen-weather,
+  #x-zen-outline {
+    display: none !important;
+  }
+
+  #x-zen-home,
+  #x-zen-sound {
+    top: auto;
+    bottom: 16px;
+  }
+
+  #x-zen-home {
+    left: 12px;
+  }
+
+  #x-zen-sound {
+    left: 64px;
+  }
+
+  #x-zen-refresh {
+    left: auto;
+    right: 12px;
+    bottom: 16px;
+  }
+
+  [data-app-frame-nav] button[aria-label="Account menu"],
+  header[role="banner"] [data-testid="SideNav_AccountSwitcher_Button"] {
+    left: 116px !important;
+    bottom: 7px !important;
   }
 }

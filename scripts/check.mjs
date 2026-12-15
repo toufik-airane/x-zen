@@ -62,11 +62,11 @@ await assertPngDimensions("assets/icons/icon32.png", 32, 32);
 await assertPngDimensions("assets/icons/icon48.png", 48, 48);
 await assertPngDimensions("assets/icons/icon128.png", 128, 128);
 await assertPngDimensions("store-assets/screenshot-1.png", 1280, 800);
+await assertPngDimensions("store-assets/screenshot-2.png", 1280, 800);
 await assertPngDimensions("store-assets/small-promo.png", 440, 280);
 await assertPngDimensions("store-assets/marquee-promo.png", 1400, 560);
 assert.doesNotMatch(storeDescription, /(^|\n)\s{0,3}#{1,6}\s/m);
 assert.doesNotMatch(storeDescription, /\*\*|__|```|\[[^\]]+\]\([^)]+\)/);
-assert.match(storeDescription, /calmer and easier to focus/);
 assert.match(storeDescription, /BigDataCloud/);
 assert.match(
   readme,
@@ -95,7 +95,6 @@ assert.match(storeListing, /BigDataCloud/);
 assert.match(styles, /\[data-testid="sidebarColumn"\]/);
 assert.match(styles, /display: none !important/);
 assert.match(styles, /@keyframes x-zen-shake/);
-assert.match(styles, /article\[data-x-zen-ad\]/);
 assert.match(styles, /GrokDrawer/);
 assert.match(styles, /chat-drawer-main/);
 assert.match(styles, /justify-content: center !important/);
@@ -103,7 +102,6 @@ assert.match(styles, /--x-zen-responsive-feed-width/);
 assert.match(styles, /--x-zen-gadget-width/);
 assert.match(styles, /--x-zen-gadget-left/);
 assert.match(styles, /--x-zen-peaceful-background/);
-assert.match(styles, /background-attachment: fixed !important/);
 assert.match(styles, /circle at 8% 26%/);
 assert.match(styles, /circle at 92% 70%/);
 assert.match(styles, /data-x-zen-media-viewer="true"/);
@@ -209,8 +207,21 @@ let now = 1000;
 const { sanitize } = context.globalThis.X_ZEN;
 assert.equal(sanitize({ feedWidth: 847 }).feedWidth, 840);
 assert.equal(sanitize({ feedWidth: 200 }).feedWidth, 560);
-assert.equal(sanitize({ feedWidth: 2000 }).feedWidth, 900);
-assert.equal(sanitize({ feedWidth: "wide" }).feedWidth, 720);
+assert.equal(sanitize({ feedWidth: 2000 }).feedWidth, 1200);
+assert.equal(sanitize({ feedWidth: "wide" }).feedWidth, context.globalThis.X_ZEN.defaults.feedWidth);
+assert.equal(sanitize({ postTextSize: 14 }).postTextSize, 15);
+assert.equal(sanitize({ postTextSize: 25 }).postTextSize, 24);
+assert.equal(sanitize({ postTextSize: 20.6 }).postTextSize, 21);
+for (const invalid of [undefined, null, "20", NaN, Infinity, -Infinity]) {
+  assert.equal(
+    sanitize({ postTextSize: invalid }).postTextSize,
+    context.globalThis.X_ZEN.defaults.postTextSize
+  );
+}
+const previousSettings = sanitize({ feedWidth: 720, hideRightRail: false });
+assert.equal(previousSettings.feedWidth, 720);
+assert.equal(previousSettings.hideRightRail, false);
+assert.equal(previousSettings.postTextSize, context.globalThis.X_ZEN.defaults.postTextSize);
 
 const popup = await readFile(new URL("popup.html", root), "utf8");
 assert.match(popup, /id="feed-width"/);
@@ -316,7 +327,6 @@ assert.match(background, /x-zen-hourly-bell/);
 assert.match(background, /x-zen-stop-hourly-bell/);
 assert.match(background, /periodInMinutes: 60/);
 assert.match(background, /getNextHour/);
-assert.match(background, /chrome\.offscreen\s+\.createDocument/);
 assert.match(background, /AUDIO_PLAYBACK/);
 assert.match(background, /chrome\.runtime\.getContexts/);
 assert.match(background, /getOffscreenContexts/);

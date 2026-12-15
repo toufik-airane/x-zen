@@ -1,21 +1,37 @@
-x-zen makes the desktop X.com feed calmer and easier to focus on.
+A calmer X.com. More room to read. Fewer distractions.
 
-WHAT IT CHANGES
+x-zen reshapes the desktop X.com interface around your feed, with adjustable reading settings and optional focus tools.
 
-• Removes the right rail, promoted posts, Grok controls, the Chat drawer, and most left navigation.
-• Keeps the feed centered at the width you choose while preserving access to your account avatar.
-• Adds a quiet refresh control with a five-second cooldown to prevent accidental feed churn.
-• Adds a local clock and a persistent 15, 30, or 45-minute Pomodoro timer.
-• Adds optional local weather and an optional hourly singing-bowl bell.
-• Adds a compact post outline for navigation. Article posts use their visible article title.
-• Hides x-zen controls while you view photos or videos.
+YOUR FEED, YOUR SIZE
+
+• Choose a centered feed width from 560 to 1,200 pixels, capped to fit your window.
+• Adjust post text from 15 to 24 pixels, with a comfortable 18-pixel default.
+• Change reading settings from the popup without reloading open X tabs.
+• Enjoy a plant background that stays in place as you scroll.
+
+LESS CLUTTER
+
+• Removes the right sidebar, promoted posts, Grok controls, the Chat drawer, and most left navigation.
+• Keeps access to your account and adds compact Home and Refresh controls.
+• Uses a five-second refresh cooldown to prevent accidental feed churn.
+• Hides side widgets in smaller windows to give the feed more room.
+• Hides x-zen controls and its background while you view photos or videos.
+
+OPTIONAL FOCUS TOOLS
+
+• Local clock and a persistent 15, 30, or 45-minute Pomodoro timer, synchronized across X tabs.
+• Compact post outline for navigation, including visible article titles.
+• Opt-in local weather with an approximate city label.
+• Optional hourly singing-bowl sound, disabled at the start of each browser session.
+• Keyboard shortcuts that stay inactive while you type in a composer or input.
 
 PRIVACY FIRST
 
-• No analytics, advertising, accounts, or developer server.
-• X.com content is processed only in your browser and is not retained or sent.
-• Weather is off until you opt in.
-• Rounded coordinates go to Open-Meteo for the forecast and BigDataCloud for an approximate city name. They are never stored by x-zen.
-• The hourly sound is disabled by default and uses only a bundled audio file.
+• No analytics, advertising, x-zen accounts, or developer-operated server.
+• X.com content is processed only in your browser. It is not stored or transmitted by x-zen.
+• Weather is off until you choose to enable it. Rounded coordinates are sent to Open-Meteo for the forecast and BigDataCloud for an approximate city name. Coordinates are never stored by x-zen.
+• The hourly bell uses a bundled audio file.
 
-x-zen is an independent extension and is not affiliated with X Corp., Open-Meteo, or BigDataCloud.
+Requires desktop Chrome 116 or later. X can change its interface, which may affect cleanup behavior.
+
+x-zen is independent and is not affiliated with X Corp., Open-Meteo, or BigDataCloud.

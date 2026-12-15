@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
   "name": "x-zen",
-  "version": "1.0.10",
+  "version": "1.1.0",
   "minimum_chrome_version": "116",
-  "description": "Clean up X and stop rapid Home clicks from refreshing the feed.",
+  "description": "A calmer X.com with a wider feed, adjustable text, fewer distractions, and optional focus tools.",
   "icons": {
     "16": "assets/icons/icon16.png",
     "32": "assets/icons/icon32.png",

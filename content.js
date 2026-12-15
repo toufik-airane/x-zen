@@ -5,9 +5,11 @@
   const HOME_COOLDOWN_MS = 5000;
   const BACKGROUND_ASSET_PATH = "assets/backgrounds/peaceful-plants.jpg";
   const HOME_LINK_SELECTOR =
-    'a[data-testid="AppTabBar_Home_Link"], a[href="/home"][role="link"]';
+    'a[data-testid="AppTabBar_Home_Link"], a[href="/home"][role="link"], nav[aria-label="Primary"] a[href="/home"]';
   const NEW_POSTS_PILL_SELECTOR =
     '[data-testid="primaryColumn"] [data-testid="pillLabel"]';
+  const POST_SELECTOR =
+    'article[data-testid="tweet"], [role="article"][data-href][aria-labelledby]';
   const HOME_BUTTON_ID = "x-zen-home";
   const REFRESH_BUTTON_ID = "x-zen-refresh";
   const REFRESH_COOLDOWN_KEY = "refreshCooldownUntil";
@@ -23,7 +25,8 @@
     /\/(?:[^/]+\/status\/\d+\/(?:photo|video)\/\d+|[^/]+\/(?:photo|header_photo))\/?$/;
   const MEDIA_VIEWER_SELECTOR =
     '[role="dialog"] [data-testid="swipe-to-dismiss"]';
-  const HOVER_CARD_SELECTOR = '[data-testid="HoverCard"]';
+  const HOVER_CARD_SELECTOR =
+    '[data-testid="HoverCard"], [data-base-ui-portal] > [role="presentation"][data-open] > [data-base-ui-focusable][data-open]:has(.x-avatar):has(a[href$="/following"]):has(a[href$="/verified_followers"])';
   const POMODORO_DURATION_BY_CODE = Object.freeze({
     Digit1: 15,
     Digit2: 30,
@@ -85,6 +88,10 @@
       `${settings.feedWidth}px`
     );
     document.documentElement.style.setProperty(
+      "--x-zen-post-text-size",
+      `${settings.postTextSize}px`
+    );
+    document.documentElement.style.setProperty(
       "--x-zen-peaceful-background",
       `url("${chrome.runtime.getURL(BACKGROUND_ASSET_PATH)}")`
     );
@@ -125,7 +132,10 @@
     if (location.pathname !== "/home") return null;
     return document
       .querySelector(NEW_POSTS_PILL_SELECTOR)
-      ?.closest('button, [role="button"]');
+      ?.closest('button, [role="button"]') ??
+      document.querySelector(
+        '[data-app-frame] main div:has(+ ul > li[data-index]) > button'
+      );
   }
 
   function clearNewPostsWait() {
@@ -144,7 +154,13 @@
   }
 
   function refreshPendingPosts() {
-    if (!getNewPostsButton()) return false;
+    const pendingButton = getNewPostsButton();
+    if (!pendingButton) return false;
+    if (pendingButton.closest?.("[data-app-frame]")) {
+      clearNewPostsWait();
+      pendingButton.click();
+      return true;
+    }
     const homeLink = document.querySelector(HOME_LINK_SELECTOR);
     if (!homeLink) return false;
     clearNewPostsWait();
@@ -175,10 +191,10 @@
       .set({ [REFRESH_COOLDOWN_KEY]: refreshCooldownUntil })
       .catch(() => {});
 
-    const pendingPostsVisible = Boolean(getNewPostsButton());
+    if (refreshPendingPosts()) return;
     const homeLink = document.querySelector(HOME_LINK_SELECTOR);
     if (homeLink) {
-      if (location.pathname === "/home" && !pendingPostsVisible) {
+      if (location.pathname === "/home") {
         waitForNewPostsButton();
       }
       clickHomeLink(homeLink);
@@ -263,14 +279,14 @@
 
   function scheduleInterfaceReveal() {
     if (document.documentElement.dataset.xZenUiReady === "true") return;
-    const primaryColumn = document.querySelector('[data-testid="primaryColumn"]');
+    const primaryColumn = document.querySelector('[data-testid="primaryColumn"], main');
     const coreReady = CORE_INTERFACE_SELECTORS.every((selector) =>
       document.querySelector(selector)
     );
     if (!primaryColumn || !coreReady) return;
 
     const feedHasContent = Boolean(
-      primaryColumn.querySelector('article[data-testid="tweet"]')
+      primaryColumn.querySelector(POST_SELECTOR)
     );
     if (feedHasContent) {
       revealInterface();
@@ -361,17 +377,36 @@
     }
   }
 
+  function isPromotedPost(article) {
+    if (article.matches('[role="article"][data-href][aria-labelledby]')) {
+      return article.getAttribute("aria-labelledby").split(/\s+/).some((id) => {
+        if (!id.endsWith("-promoted")) return false;
+        const marker = document.getElementById(id);
+        return marker && article.contains(marker) && marker.textContent.trim() !== "";
+      });
+    }
+
+    return [...article.querySelectorAll("span")].some(
+      (span) =>
+        AD_LABELS.has(span.textContent.trim()) &&
+        !span.closest('[data-testid="tweetText"], [data-testid="User-Name"]')
+    );
+  }
+
   function markPromotedPosts() {
     adScanFrame = undefined;
-
-    for (const article of document.querySelectorAll('article[data-testid="tweet"]')) {
-      const isAd = [...article.querySelectorAll("span")].some(
-        (span) =>
-          AD_LABELS.has(span.textContent.trim()) &&
-          !span.closest('[data-testid="tweetText"], [data-testid="User-Name"]')
-      );
+    const promotedRows = new Set();
+    for (const article of document.querySelectorAll(POST_SELECTOR)) {
+      const isAd = isPromotedPost(article);
       article.toggleAttribute("data-x-zen-ad", isAd);
+      const row = article.closest("li[data-index]");
+      if (isAd && row) promotedRows.add(row);
     }
+    // Recycled virtual rows must lose the marker when their post changes.
+    for (const row of document.querySelectorAll("li[data-index][data-x-zen-ad]")) {
+      if (!promotedRows.has(row)) row.removeAttribute("data-x-zen-ad");
+    }
+    for (const row of promotedRows) row.toggleAttribute("data-x-zen-ad", true);
   }
 
   function scheduleAdScan() {
@@ -399,21 +434,48 @@
     }
   });
 
+  function handleNavigation() {
+    if (location.pathname !== "/home") clearNewPostsWait();
+    scheduleAdScan();
+  }
+
+  window.addEventListener("popstate", handleNavigation);
+  window.navigation?.addEventListener("currententrychange", handleNavigation);
+
   document.addEventListener("click", handleHomeClick, true);
   window.addEventListener("keydown", handleKeyboardShortcut, true);
   window.addEventListener(
     "pagehide",
     () => {
       window.clearTimeout(revealFallbackTimer);
+      revealFallbackTimer = undefined;
       clearNewPostsWait();
       window.clearInterval(interfaceReadyTimer);
+      interfaceReadyTimer = undefined;
       window.cancelAnimationFrame(revealFrame);
-    },
-    { once: true }
+      revealFrame = undefined;
+      window.cancelAnimationFrame(adScanFrame);
+      adScanFrame = undefined;
+    }
   );
-  new MutationObserver(scheduleAdScan).observe(document.documentElement, {
+  window.addEventListener("pageshow", (event) => {
+    if (!event.persisted) return;
+    if (document.documentElement.dataset.xZenUiReady !== "true") {
+      interfaceReadyTimer = window.setInterval(scheduleInterfaceReveal, 25);
+    }
+    scheduleAdScan();
+  });
+  new MutationObserver((records) => {
+    if (records.some(({ target }) => {
+      const element = target.nodeType === 1 ? target : target.parentElement;
+      return !element?.closest('[id^="x-zen-"]');
+    })) scheduleAdScan();
+  }).observe(document.documentElement, {
     childList: true,
-    subtree: true
+    subtree: true,
+    characterData: true,
+    attributes: true,
+    attributeFilter: ["aria-labelledby", "data-href", "data-open"]
   });
   interfaceReadyTimer = window.setInterval(scheduleInterfaceReveal, 25);
   scheduleAdScan();

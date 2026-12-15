@@ -17,6 +17,16 @@
     return value?.replace(/\s+/g, " ").trim() ?? "";
   }
 
+  function getPostLandmark(article, suffix) {
+    const ids = article.getAttribute("aria-labelledby")?.split(/\s+/) ?? [];
+    for (const id of ids) {
+      if (!id.endsWith(`-${suffix}`)) continue;
+      const element = article.ownerDocument.getElementById(id);
+      if (element && article.contains(element)) return element;
+    }
+    return null;
+  }
+
   function getArticleTitle(article) {
     for (const selector of ARTICLE_TITLE_SELECTORS) {
       const title = normalizeLabelText(article.querySelector(selector)?.textContent);
@@ -47,8 +57,12 @@
     const articleTitle = getArticleTitle(article);
     if (articleTitle) return articleTitle;
 
+    const textElement = getPostLandmark(article, "text");
     const postText = normalizeLabelText(
-      article.querySelector('[data-testid="tweetText"]')?.textContent
+      (textElement ??
+        (article.getAttribute("data-href")
+          ? null
+          : article.querySelector('[data-testid="tweetText"]')))?.textContent
     );
     if (!postText) return `Media post ${anchorNumber}`;
 
@@ -60,5 +74,8 @@
       : clipped;
   }
 
-  global.X_ZEN_OUTLINE_LABELS = Object.freeze({ getAnchorLabel });
+  global.X_ZEN_OUTLINE_LABELS = Object.freeze({
+    getAnchorLabel,
+    getPostLandmark
+  });
 })(globalThis);

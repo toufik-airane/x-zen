@@ -3,6 +3,43 @@
 All notable changes to x-zen are documented here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## 1.1.0 — 2026-12-15
+
+- Expand the feed-width range to 560–1,200 pixels and use a 900-pixel default
+  for users without a saved width.
+- Add a persistent 15–24-pixel post-text setting, defaulting to 18 pixels.
+  Apply it to timeline and post-detail text without enlarging media dialogs.
+- Give smaller desktop windows more reading space by hiding side widgets
+  below 1,072 pixels and moving Home and sound controls to the bottom.
+- Keep the clock and date inside the narrower gadget rail used by wide feeds.
+- Restore cleanup on X's redesigned app-frame layout: remove the right rail,
+  navigation clutter, Grok actions, and floating Chat/Grok launchers.
+- Apply feed width to the inner virtual timeline as well as the outer column;
+  use X's theme background behind posts for a distraction-free reading surface.
+- Restore control readiness, native Home routing, and “Show posts” updates on
+  the redesigned timeline.
+- Detect promoted posts through their own accessible landmarks, clear stale
+  markers on recycled rows, and restore outline navigation and post excerpts.
+- Recognize redesigned profile hover cards and preserve media-viewer isolation.
+- Reduce the popup to its settings and save status so it fits without scrolling.
+- Keep the plant background on a fixed, non-interactive viewport layer so it
+  remains visible when X's timeline scrolls beyond its viewport-height body.
+  Hide that layer in media viewers and restore it when they close.
+- Prevent popup settings and timer actions from overwriting preferences before
+  storage initialization; restore persisted settings after failed saves.
+- Keep timer, weather, timeline cleanup, and outline behavior working across
+  back/forward-cache restoration.
+- Stop outline mutation feedback loops and unnecessary rescans caused by widgets.
+  Handle empty promoted landmarks and route changes without DOM mutations.
+- Preserve weather errors, cancel disabled requests, reject stale responses, and
+  bound weather network requests to twelve seconds.
+- Serialize hourly alarm changes, share offscreen creation, and prevent stale
+  enable/disable operations from playing sound or overriding newer state.
+- Reserve space for the timer when the native right rail is restored; hide the
+  outline in that mode rather than overlapping the native sidebar.
+- Refresh the store description and promotional tiles, replace the anonymized
+  feed screenshot, and add a reading-settings screenshot for the new controls.
+
 ## 1.0.10 — 2026-08-24
 
 - Make the hourly bell opt-in per browser session: the sound control starts

@@ -1,6 +1,6 @@
 import { writeFile } from "node:fs/promises";
 
-const DEBUG_ENDPOINT = "http://127.0.0.1:9222/json/list";
+const DEBUG_ENDPOINT = `${process.env.CHROME_DEBUG_URL || "http://127.0.0.1:9222"}/json/list`;
 const OUTPUT_PATH = new URL("../store-assets/screenshot-1.png", import.meta.url);
 
 // Chrome DevTools exposes this development-only API on the loopback interface.
@@ -45,6 +45,8 @@ await send("Emulation.setDeviceMetricsOverride", {
   mobile: false
 });
 await send("Page.enable");
+await send("Page.setWebLifecycleState", { state: "active" });
+await send("Page.bringToFront");
 const previousFrame = await send("Page.getFrameTree");
 const previousLoaderId = previousFrame.frameTree.frame.loaderId;
 await send("Page.reload", { ignoreCache: true });
@@ -56,13 +58,22 @@ for (let attempt = 0; attempt < 100; attempt += 1) {
 for (let attempt = 0; attempt < 100; attempt += 1) {
   const result = await send("Runtime.evaluate", {
     expression: `({
-      article: Boolean(document.querySelector('article[data-testid="tweet"]')),
+      article: Boolean(document.querySelector('article[data-testid="tweet"], [role="article"][data-href]')),
       uiReady: document.documentElement.dataset.xZenUiReady === "true"
     })`,
     returnByValue: true
   });
   if (result.result?.value?.article && result.result.value.uiReady) break;
   await new Promise((resolve) => setTimeout(resolve, 100));
+}
+const readiness = await send("Runtime.evaluate", {
+  expression: `Boolean(document.querySelector('article[data-testid="tweet"], [role="article"][data-href]')) && document.documentElement.dataset.xZenUiReady === "true"`,
+  returnByValue: true
+});
+if (!readiness.result?.value) {
+  await send("Emulation.clearDeviceMetricsOverride");
+  socket.close();
+  throw new Error("X feed is not ready; refusing to replace the store screenshot.");
 }
 await send("Runtime.evaluate", {
   expression: `(() => {
@@ -71,9 +82,15 @@ await send("Runtime.evaluate", {
     const style = document.createElement("style");
     style.id = "x-zen-store-capture-privacy";
     style.textContent = \`
-      html[data-x-zen-store-capture="true"] article > *,
+      html[data-x-zen-store-capture="true"] :is(article, [role="article"]) > *,
       html[data-x-zen-store-capture="true"] header[role="banner"] img,
+      html[data-x-zen-store-capture="true"] [data-app-frame-nav] img,
       html[data-x-zen-store-capture="true"] main img { opacity: 0 !important; }
+      html[data-x-zen-store-capture="true"] [aria-label="Account menu"],
+      html[data-x-zen-store-capture="true"] #x-zen-weather,
+      html[data-x-zen-store-capture="true"] [data-app-frame] main div:has(+ ul > li[data-index]) > button {
+        visibility: hidden !important;
+      }
       html[data-x-zen-store-capture="true"] [data-testid*="UserAvatar-Container"] {
         background: rgb(63 63 70) !important;
         border-radius: 999px !important;
@@ -81,12 +98,13 @@ await send("Runtime.evaluate", {
       html[data-x-zen-store-capture="true"] [data-testid*="UserAvatar-Container"] > * {
         visibility: hidden !important;
       }
-      html[data-x-zen-store-capture="true"] article {
+      html[data-x-zen-store-capture="true"] :is(article, [role="article"]) {
         min-height: 210px !important;
         overflow: hidden !important;
         position: relative !important;
       }
-      html[data-x-zen-store-capture="true"] article::before {
+      html[data-x-zen-store-capture="true"] :is(article, [role="article"])::before {
+        opacity: 1 !important;
         background:
           radial-gradient(circle at 36px 36px, rgb(110 231 183 / 22%) 0 21px, transparent 22px),
           linear-gradient(rgb(231 233 234 / 16%) 0 0) 78px 19px / 150px 12px no-repeat,

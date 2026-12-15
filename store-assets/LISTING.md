@@ -8,8 +8,7 @@
 
 **Language:** English
 
-**Summary:** A calmer, centered X.com feed with noise removal, focus tools,
-optional hourly bell, and local weather.
+**Summary:** A calmer X.com with a wider feed, adjustable text, fewer distractions, and optional focus tools.
 
 **Detailed description:** Copy the complete plain-text contents of
 `store-assets/DESCRIPTION.txt`. Chrome Web Store does not render Markdown in
@@ -22,9 +21,9 @@ this field.
 **Single purpose:** Customize the desktop X.com interface to reduce distraction
 and support focused feed use.
 
-**storage justification:** Stores the selected feed width and cleanup setting,
-plus Pomodoro state, hourly-bell preference, and the latest weather result, so
-the user's chosen layout and optional focus tools survive page reloads.
+**storage justification:** Stores feed width, post text size, and cleanup settings,
+plus Pomodoro state and the latest weather result, so preferences survive reloads.
+The hourly-bell preference is stored only for the current browser session.
 
 **alarms justification:** Schedules the user-enabled singing-bowl sound at the
 top of every hour. Disabling the sound control removes the alarm immediately.
@@ -77,7 +76,8 @@ Certify every Limited Use statement. Use
 ## Required graphic assets
 
 - Store icon: `assets/icons/icon128.png` (128×128 PNG)
-- Screenshot: `store-assets/screenshot-1.png` (1280×800 PNG)
+- Feed screenshot: `store-assets/screenshot-1.png` (1280×800 PNG)
+- Reading-settings screenshot: `store-assets/screenshot-2.png` (1280×800 PNG)
 - Small promo tile: `store-assets/small-promo.png` (440×280 PNG)
 - Marquee promo tile: `store-assets/marquee-promo.png` (1400×560 PNG)
 
@@ -95,3 +95,14 @@ node scripts/capture-store-screenshot.mjs
 
 The capture script reloads the page, uses the required 1280×800 viewport, and
 replaces account and post content with anonymous placeholders before capture.
+It supports both classic and redesigned timelines and refuses capture until the
+feed and extension UI are ready. Set `CHROME_DEBUG_URL=http://127.0.0.1:PORT`
+when the debugging port is not 9222. Account details and local weather are
+hidden for privacy; post content is represented by neutral placeholders.
+
+The second screenshot shows the actual extension popup, framed with a heading
+and background for the store. It does not depict an additional in-product page.
+
+For version 1.1.0, upload both screenshots and the refreshed promo tiles, paste
+`DESCRIPTION.txt`, and use the summary above. Upload `dist/x-zen-1.1.0.zip` as
+the package on the existing listing.

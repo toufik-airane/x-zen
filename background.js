@@ -10,6 +10,8 @@
   const OFFSCREEN_DOCUMENT_PATH = "offscreen.html";
   const HOUR_MS = 60 * 60 * 1000;
   let offscreenCreation;
+  let bellRevision = 0;
+  let alarmSync = Promise.resolve();
 
   // The sound toggle lives in session storage so it resets each browser
   // session; expose it to content scripts so x.com can render the button.
@@ -27,15 +29,20 @@
     });
   }
 
-  async function syncAlarm() {
-    const result = await chrome.storage.session.get(ENABLED_KEY);
-    await chrome.alarms.clearAll();
-    if (result[ENABLED_KEY] === true) {
-      await chrome.alarms.create(ALARM_NAME, {
-        periodInMinutes: 60,
-        when: getNextHour()
-      });
-    }
+  function syncAlarm() {
+    // Serialize updates so a slow enable cannot recreate an alarm after disable.
+    alarmSync = alarmSync.catch(() => {}).then(async () => {
+      const revision = bellRevision;
+      const result = await chrome.storage.session.get(ENABLED_KEY);
+      await chrome.alarms.clearAll();
+      if (revision === bellRevision && result[ENABLED_KEY] === true) {
+        await chrome.alarms.create(ALARM_NAME, {
+          periodInMinutes: 60,
+          when: getNextHour()
+        });
+      }
+    });
+    return alarmSync;
   }
 
   function getOffscreenContexts() {
@@ -45,37 +52,37 @@
     });
   }
 
-  async function ensureOffscreenDocument() {
-    const contexts = await getOffscreenContexts();
-    if (contexts.length > 0) return;
-
+  function ensureOffscreenDocument() {
     if (!offscreenCreation) {
-      offscreenCreation = chrome.offscreen
-        .createDocument({
+      offscreenCreation = (async () => {
+        const contexts = await getOffscreenContexts();
+        if (contexts.length > 0) return;
+        await chrome.offscreen.createDocument({
           url: OFFSCREEN_DOCUMENT_PATH,
           reasons: ["AUDIO_PLAYBACK"],
           justification: "Play the user-enabled hourly singing-bowl bell."
-        })
-        .finally(() => {
-          offscreenCreation = undefined;
         });
+      })().finally(() => {
+        offscreenCreation = undefined;
+      });
     }
-    await offscreenCreation;
-  }
-
-  async function playBell() {
-    await ensureOffscreenDocument();
-    await chrome.runtime.sendMessage({ type: PLAY_MESSAGE });
+    return offscreenCreation;
   }
 
   async function playBellIfEnabled() {
+    const revision = bellRevision;
     const result = await chrome.storage.session.get(ENABLED_KEY);
-    if (result[ENABLED_KEY] === true) await playBell();
+    if (revision !== bellRevision || result[ENABLED_KEY] !== true) return;
+    await ensureOffscreenDocument();
+    const latest = await chrome.storage.session.get(ENABLED_KEY);
+    if (revision !== bellRevision || latest[ENABLED_KEY] !== true) return;
+    await chrome.runtime.sendMessage({ type: PLAY_MESSAGE });
   }
 
   async function stopBell() {
+    const revision = bellRevision;
     const contexts = await getOffscreenContexts();
-    if (contexts.length > 0) {
+    if (revision === bellRevision && contexts.length > 0) {
       await chrome.runtime.sendMessage({ type: STOP_MESSAGE });
     }
   }
@@ -90,6 +97,7 @@
 
   chrome.storage.onChanged.addListener((changes, areaName) => {
     if (areaName === "session" && changes[ENABLED_KEY]) {
+      bellRevision += 1;
       runSafely(syncAlarm(), "update the hourly bell");
       if (changes[ENABLED_KEY].newValue !== true) {
         runSafely(stopBell(), "stop the hourly bell");
@@ -102,15 +110,19 @@
     runSafely(playBellIfEnabled(), "play the hourly bell");
   });
 
-  chrome.runtime.onMessage.addListener((message) => {
+  chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     if (message?.type === PREVIEW_MESSAGE) {
       runSafely(playBellIfEnabled(), "play the bell preview");
     } else if (message?.type === WAKE_MESSAGE) {
       // Content scripts call this before reading session storage: expose it,
       // confirm, then let the sender retry.
-      return chrome.storage.session
+      chrome.storage.session
         .setAccessLevel({ accessLevel: "TRUSTED_AND_UNTRUSTED_CONTEXTS" })
-        .then(() => true);
+        .then(
+          () => sendResponse(true),
+          () => sendResponse(false)
+        );
+      return true;
     }
   });
 

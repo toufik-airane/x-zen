@@ -18,6 +18,7 @@
   let bootObserver;
   let tickTimer;
   let completionSaved = false;
+  let stateReady = false;
 
   function createResetState(durationMinutes) {
     return {
@@ -81,6 +82,10 @@
     const widget = document.querySelector("#x-zen-pomodoro");
     if (!widget) return;
 
+    for (const button of widget.querySelectorAll("button")) {
+      button.disabled = !stateReady;
+    }
+
     const remainingMs = getRemainingMs();
     const complete = remainingMs === 0;
     renderClock(widget);
@@ -113,6 +118,7 @@
   }
 
   function chooseDuration(durationMinutes) {
+    if (!stateReady) return;
     state = createResetState(durationMinutes);
     completionSaved = false;
     persistState();
@@ -120,6 +126,7 @@
   }
 
   function toggleTimer() {
+    if (!stateReady) return;
     const remainingMs = getRemainingMs();
 
     if (state.running) {
@@ -140,6 +147,7 @@
   }
 
   function resetTimer() {
+    if (!stateReady) return;
     state = createResetState(state.durationMinutes);
     completionSaved = false;
     persistState();
@@ -200,14 +208,22 @@
   chrome.storage.local
     .get(STORAGE_KEY)
     .then((result) => {
+      // A storage change may arrive before this initial snapshot resolves.
+      if (stateReady) return;
+      stateReady = true;
       state = sanitizeState(result[STORAGE_KEY]);
       ensureWidget();
       render();
     })
-    .catch(() => {});
+    .catch(() => {
+      if (stateReady) return;
+      stateReady = true;
+      render();
+    });
 
   chrome.storage.onChanged.addListener((changes, areaName) => {
     if (areaName === "local" && changes[STORAGE_KEY]) {
+      stateReady = true;
       state = sanitizeState(changes[STORAGE_KEY].newValue);
       completionSaved = false;
       render();
@@ -223,10 +239,10 @@
   tickTimer = window.setInterval(render, 250);
   window.addEventListener(
     "pagehide",
-    () => {
+    (event) => {
+      if (event.persisted) return;
       bootObserver.disconnect();
       window.clearInterval(tickTimer);
-    },
-    { once: true }
+    }
   );
 })();

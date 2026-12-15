@@ -8,13 +8,18 @@ A calmer, centered desktop X.com feed with noise removal and small focus tools.
 · [Website](https://toufik-airane.github.io/x-zen/)
 · [Privacy policy](PRIVACY.md)
 
-Current version: **1.0.10** · Requires Chrome 116 or later
+Current version: **1.1.0** · Requires Chrome 116 or later
 
 ## Highlights
 
 - Removes the right rail, promoted posts, Grok controls, the Chat drawer, and
   most left navigation.
-- Centers the feed at an adjustable width from 560 to 900 pixels.
+- Centers the feed at an adjustable width from 560 to 1,200 pixels (900 by
+  default), capped to fit the window.
+- Makes post text adjustable from 15 to 24 pixels (18 by default), without
+  enlarging navigation or media-viewer dialogs.
+- Prioritizes the feed in windows up to 1,071 pixels wide: hides the timer,
+  weather, and outline, and moves Home and sound controls to the bottom.
 - Adds compact Home and Refresh controls that reveal pending posts and use a
   five-second refresh cooldown.
 - Adds a local clock and a persistent 15, 30, or 45-minute Pomodoro timer.
@@ -23,6 +28,7 @@ Current version: **1.0.10** · Requires Chrome 116 or later
 - Adds a post outline for navigation. Standard posts use a short excerpt;
   article posts use their visible article title.
 - Hides extension controls while X displays a photo or video viewer.
+- Supports both X's classic timeline and its redesigned app-frame layout.
 
 The interface uses an original calathea-inspired leaf icon and a locally
 bundled plant background. x-zen is independent and is not affiliated with X
@@ -37,11 +43,20 @@ Corp. or Open-Meteo.
 | Start or pause the timer | Select **Start/Pause**, or press `Alt/Option + P` |
 | Select 15, 30, or 45 minutes | Select a preset, or press `Alt/Option + 1`, `2`, or `3` |
 | Change the feed width | Open the extension popup and use the width controls |
+| Change post text size | Open the extension popup and use **Post text size** |
 | Enable the hourly bell | Select the sound control beside Home |
 | Enable local weather | Select **Share approximate location** in the weather card |
 
 Keyboard shortcuts stay inactive while you type in an input, search field,
 post composer, or message.
+
+Width and text settings apply to open X tabs without reloading. Existing saved
+widths are preserved; the wider default applies when no width has been saved.
+The popup contains only reading settings; the timer, sound, and weather controls
+remain on X. In the redesigned layout, post backgrounds follow X's active theme
+while the plant background stays fixed outside the reading column, including
+when the timeline extends beyond the page body's height. Photo and video
+viewers temporarily hide that background.
 
 ## Install
 
@@ -89,6 +104,31 @@ Node.js 22:
 node scripts/verify.mjs
 ```
 
+Background stability acceptance: exercise a signed-in feed for at least ten
+minutes with deep scrolling, Home/Refresh, post details, media open/close,
+reloads, and window resizing. Compare an unobstructed screen-edge strip at
+each viewport size; checking computed CSS alone does not prove it is painted.
+Keep the automation tab active so background-tab animation throttling does not
+stall the harness.
+
+The viewport-layer fix passed a 603-second live Chrome soak: 131 visual checks,
+122 scrolling checkpoints, and a maximum scroll depth of 145,446 pixels at
+900, 1,200, and 1,440-pixel window widths. Background-strip pixel differences
+were zero against each viewport's baseline; Chrome reported no extension
+runtime or manifest errors. This is bounded evidence, not an indefinite
+stability guarantee.
+
+The subsequent lifecycle/state audit passed `node scripts/verify.mjs` and
+browser fixtures covering delayed storage initialization, failed saves, cached
+page restoration, outline mutation feedback, and recycled promoted rows.
+Live Chrome checks covered timer countdown/completion, cross-tab restoration
+and pause, shortcut isolation in the composer, and restored-right-rail layouts
+at 1,072, 1,200, and 1,440 pixels without timer overlap or horizontal overflow.
+The ten-minute background soak above preceded these lifecycle/state changes;
+it is not a claim that the later revision underwent the same duration of soak.
+Weather permission prompts and audible hourly playback were not exercised on
+the signed-in user's session; deterministic tests cover their state handling.
+
 Run the security scan used by the release workflow:
 
 ```sh
@@ -108,7 +148,7 @@ Store copy, privacy answers, and graphic-asset details are in
 ## Release process
 
 The manifest version and signed tag must match. Pushing a signed tag such as
-`v1.0.10` runs source checks and Semgrep, builds and validates the ZIP, writes a
+`v1.1.0` runs source checks and Semgrep, builds and validates the ZIP, writes a
 SHA-256 checksum, and publishes both files in a GitHub Release.
 
 X can change its page structure without notice. If a removed control returns,
