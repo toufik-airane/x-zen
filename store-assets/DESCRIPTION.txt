@@ -13,7 +13,7 @@ LESS CLUTTER
 
 • Removes the right sidebar, promoted posts, Grok controls, the Chat drawer, and most left navigation.
 • Keeps access to your account and adds compact Home and Refresh controls.
-• Uses a five-second refresh cooldown to prevent accidental feed churn.
+• Uses a four-second refresh cooldown to prevent accidental feed churn.
 • Hides side widgets in smaller windows to give the feed more room.
 • Hides x-zen controls and its background while you view photos or videos.
 

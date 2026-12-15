@@ -5,6 +5,8 @@ All notable changes to x-zen are documented here. Versions follow
 
 ## Unreleased
 
+- Reduce the Home and Refresh cooldown from five seconds to four seconds.
+
 - Hide redesigned sponsored cards that omit their disclosure and timestamp but
   carry an ad-click identifier in their own attachments. Preserve timestamped
   organic posts, quoted posts, and tracking links appearing only in post text.

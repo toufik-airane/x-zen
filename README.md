@@ -21,7 +21,7 @@ Current version: **1.1.0** · Requires Chrome 116 or later
 - Prioritizes the feed in windows up to 1,071 pixels wide: hides the timer,
   weather, and outline, and moves Home and sound controls to the bottom.
 - Adds compact Home and Refresh controls that reveal pending posts and use a
-  five-second refresh cooldown.
+  four-second refresh cooldown.
 - Adds a local clock and a persistent 15, 30, or 45-minute Pomodoro timer.
 - Adds an optional hourly singing-bowl bell from a bundled local audio file.
 - Adds optional local weather after explicit location consent.

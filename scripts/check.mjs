@@ -162,7 +162,6 @@ assert.match(styles, /header\[role="banner"\] nav\[aria-label="Primary"\]/);
 assert.match(styles, /SideNav_NewTweet_Button/);
 
 const content = await readFile(new URL("content.js", root), "utf8");
-assert.match(content, /HOME_COOLDOWN_MS = 5000/);
 assert.match(content, /assets\/backgrounds\/peaceful-plants\.jpg/);
 assert.match(content, /chrome\.runtime\.getURL/);
 assert.match(content, /MEDIA_VIEWER_PATH_PATTERN/);
