@@ -32,11 +32,18 @@
       const bottomLimit = Number.isFinite(accountTop)
         ? accountTop - WIDGET_GAP_PX
         : window.innerHeight - 82;
-      const availableHeight = Math.max(0, Math.floor(bottomLimit - top));
+      const searchSpace = document.documentElement.dataset.xZenHideRightRail === "true"
+        && window.innerWidth >= 1072 ? 64 : 0;
+      const availableHeight = Math.max(0, Math.floor(bottomLimit - top - searchSpace));
       weather.style.top = `${top}px`;
       weather.style.maxHeight = `${availableHeight}px`;
       weather.dataset.hasSpace = String(
         availableHeight >= MIN_WIDGET_HEIGHT_PX
+      );
+      const weatherRect = weather.getBoundingClientRect();
+      document.documentElement.style.setProperty(
+        "--x-zen-search-top",
+        `${weatherRect.height > 0 ? weatherRect.bottom + WIDGET_GAP_PX : top}px`
       );
     });
   }
@@ -48,6 +55,8 @@
       widgetResizeObserver ??= new ResizeObserver(scheduleWidgetPosition);
       widgetResizeObserver.disconnect();
       widgetResizeObserver.observe(pomodoro);
+      const weather = document.querySelector("#x-zen-weather");
+      if (weather) widgetResizeObserver.observe(weather);
       observedPomodoro = pomodoro;
     }
     scheduleWidgetPosition();
@@ -67,6 +76,19 @@
     if (code === 85 || code === 86) return "Snow showers";
     if (code >= 95) return "Thunderstorm";
     return "Mixed conditions";
+  }
+
+  function weatherIcon(code) {
+    const cloud = '<path d="M8 23h17a6 6 0 0 0 0-12 8 8 0 0 0-15-2A7 7 0 0 0 8 23Z"/>';
+    const sun = '<circle cx="16" cy="16" r="6"/><path d="M16 2v3m0 22v3M2 16h3m22 0h3M6 6l2 2m16 16 2 2M6 26l2-2M24 8l2-2"/>';
+    let drawing = cloud;
+    if (code === 0 || code === 1) drawing = sun;
+    else if (code === 2) drawing = '<circle cx="9" cy="8" r="5"/>' + cloud;
+    else if (code === 45 || code === 48) drawing = cloud + '<path d="M4 27h24M8 31h16"/>';
+    else if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) drawing = cloud + '<path d="m10 26-2 4m10-4-2 4m10-4-2 4"/>';
+    else if ((code >= 71 && code <= 77) || code === 85 || code === 86) drawing = cloud + '<path d="M10 26v6m-3-3h6m10-3v6m-3-3h6"/>';
+    else if (code >= 95) drawing = cloud + '<path d="m18 21-5 6h6l-4 5"/>';
+    return `<svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${drawing}</svg>`;
   }
 
   function sanitizeData(value) {
@@ -106,6 +128,7 @@
       statusMessage || (loading ? "Updating" : data ? relativeUpdateTime(data.updatedAt) : "Opt in");
 
     if (data) {
+      widget.querySelector(".x-zen-weather-icon").innerHTML = weatherIcon(data.weatherCode);
       widget.querySelector(".x-zen-weather-temperature").textContent = `${Math.round(data.temperature)}°`;
       widget.querySelector(".x-zen-weather-condition").textContent = describeWeather(data.weatherCode);
       widget.querySelector(".x-zen-weather-range").textContent =
@@ -244,7 +267,10 @@
         <button type="button" class="x-zen-weather-enable">Share approximate location</button>
       </div>
       <div class="x-zen-weather-current" hidden>
-        <div class="x-zen-weather-temperature">--°</div>
+        <div class="x-zen-weather-now">
+          <div class="x-zen-weather-temperature">--°</div>
+          <span class="x-zen-weather-icon" aria-hidden="true"></span>
+        </div>
         <div class="x-zen-weather-condition">Unavailable</div>
         <div class="x-zen-weather-place" hidden></div>
         <div class="x-zen-weather-range"></div>

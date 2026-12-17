@@ -5,7 +5,30 @@ All notable changes to x-zen are documented here. Versions follow
 
 ## Unreleased
 
+- Keep native X search and suggestions accessible while hiding sidebar modules.
+- Keep search compact directly below the weather widget, following its height
+  and matching the left-side components' width and alignment.
+- Remove the dark strip around Search and let the plant background show
+  through the search field, feed, and sticky header.
+- Give side tools and outline labels more room on wide and fullscreen
+  displays without changing the saved feed width.
+- Refine right-side post labels with fixed 11-pixel medium-weight text,
+  no text shadow, and solid contrast instead of container transparency.
+- Add local weather illustrations for clear, cloudy, foggy, rainy, snowy, and
+  stormy conditions without additional network requests.
+- Polish search typography and field height, keep widget text fully opaque,
+  and use quieter border highlights instead of fading entire cards on hover.
+- Balance weather headings and icon placement, improve light-theme icon
+  contrast, and keep outline markers stationary without glow on hover.
+- Reveal the feed, native search, and widgets together with a 450 ms fade.
+  Honor reduced-motion preferences and reveal X after 2.5 seconds if startup
+  readiness fails, rather than leaving the page blank.
+
 - Reduce the Home and Refresh cooldown from five seconds to four seconds.
+- Recover from an invalidated extension context on Home/Refresh clicks by
+  reloading the stale tab, including synchronous storage API failures.
+- Make Home scroll to the top before refreshing. A click at the top refreshes
+  under the existing cooldown; scrolling alone does not start the cooldown.
 
 - Hide redesigned sponsored cards that omit their disclosure and timestamp but
   carry an ad-click identifier in their own attachments. Preserve timestamped

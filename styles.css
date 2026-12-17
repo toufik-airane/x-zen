@@ -4,23 +4,139 @@ html[data-x-zen-hide-right-rail="true"] [data-testid="sidebarColumn"] {
   display: none !important;
 }
 
+/* Preserve native search (including its suggestions), not sidebar modules. */
+html[data-x-zen-hide-right-rail="true"] :is([data-app-frame] main + aside, [data-testid="sidebarColumn"]):has([role="search"]) {
+  display: block !important;
+  position: fixed !important;
+  top: var(--x-zen-search-top, 440px) !important;
+  left: var(--x-zen-gadget-left, 16px) !important;
+  right: auto !important;
+  transform: none !important;
+  width: var(--x-zen-gadget-width, 160px) !important;
+  min-width: 0 !important;
+  height: auto !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: visible !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  z-index: 100 !important;
+
+  & :has([role="search"]) {
+    display: contents !important;
+  }
+
+  /* X's sticky sidebar scrim still paints through display: contents. */
+  &::before,
+  &::after,
+  & :has([role="search"])::before,
+  & :has([role="search"])::after {
+    content: none !important;
+  }
+}
+
+html[data-x-zen-hide-right-rail="true"] :is([data-app-frame] main + aside, [data-testid="sidebarColumn"]):has([role="search"]) > :not([role="search"]):not(:has([role="search"])),
+html[data-x-zen-hide-right-rail="true"] :is([data-app-frame] main + aside, [data-testid="sidebarColumn"]) :has([role="search"]):not(:has(> [role="search"])) > :not([role="search"]):not(:has([role="search"])) {
+  display: none !important;
+}
+
+html[data-x-zen-hide-right-rail="true"] :is([data-app-frame] main + aside, [data-testid="sidebarColumn"]) [role="search"] {
+  width: 100% !important;
+  min-width: 0 !important;
+  margin: 0 !important;
+  background: transparent !important;
+
+  & :is([data-slot="xds-combobox-input-group"], [data-testid="SearchBox_Search_Container"]) {
+    min-height: 40px;
+    background-color: var(--x-zen-glass) !important;
+    border-radius: 999px !important;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 12%, transparent);
+    backdrop-filter: blur(12px);
+  }
+
+  &:focus-within {
+    border-radius: 999px;
+    outline: 2px solid rgb(29 155 240);
+    outline-offset: 2px;
+  }
+}
+
+html[data-x-zen-hide-right-rail="true"] :is([data-app-frame] main + aside, [data-testid="sidebarColumn"]) [role="search"] input {
+  min-width: 0 !important;
+  max-width: 100% !important;
+  box-sizing: border-box;
+  font: 400 13px/1.4 ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
+  text-shadow: none;
+}
+
+html[data-x-zen-hide-right-rail="true"] :is([data-app-frame] main + aside, [data-testid="sidebarColumn"]) [role="search"] input::placeholder {
+  color: var(--x-zen-muted, rgb(113 118 123));
+  opacity: 1;
+}
+
+html[data-x-zen-hide-right-rail="true"][data-x-zen-media-viewer="true"] :is([data-app-frame] main + aside, [data-testid="sidebarColumn"]):has([role="search"]) {
+  display: none !important;
+}
+
+/* Over the feed, give the floating search field a stronger tint. */
+@media (max-width: 1071px) {
+  html[data-x-zen-hide-right-rail="true"] :is([data-app-frame] main + aside, [data-testid="sidebarColumn"]):has([role="search"]) {
+    --x-zen-glass: color-mix(in srgb, var(--x-bg-primary, Canvas) 78%, transparent);
+    top: auto !important;
+    bottom: 76px !important;
+    left: auto !important;
+    right: 16px !important;
+    width: min(240px, calc(100vw - 32px)) !important;
+  }
+}
+
+.x-zen-weather-now {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.x-zen-weather-icon {
+  display: flex;
+  flex: 0 0 32px;
+  color: color-mix(in srgb, currentColor 78%, #60bca1);
+}
+
+.x-zen-weather-icon svg {
+  width: 32px;
+  height: 32px;
+}
+
 html[data-x-zen-hide-right-rail="true"] {
   --x-zen-responsive-feed-width: min(
     var(--x-zen-feed-width, 900px),
     calc(100vw - 352px)
   );
+  /* Grow both rails with the space left by the user's reading width. */
+  --x-zen-gutter: calc((100% - var(--x-zen-responsive-feed-width)) / 2);
+  --x-zen-rail-gap: clamp(16px, calc(var(--x-zen-gutter) / 14), 32px);
   --x-zen-gadget-width: clamp(
     136px,
-    calc((100vw - var(--x-zen-responsive-feed-width)) / 2 - 32px),
-    200px
+    calc(var(--x-zen-gutter) - var(--x-zen-rail-gap) - 16px),
+    248px
   );
   --x-zen-gadget-left: max(
     16px,
-    calc(
-      (100vw - var(--x-zen-responsive-feed-width)) / 2 -
-        var(--x-zen-gadget-width) - 16px
-    )
+    calc(var(--x-zen-gutter) - var(--x-zen-gadget-width) - var(--x-zen-rail-gap))
   );
+  --x-zen-paper: color-mix(in srgb, var(--x-bg-primary, Canvas) 84%, transparent);
+  --x-zen-glass: var(--x-zen-paper);
+  --x-zen-muted: color-mix(in srgb, currentColor 72%, transparent);
+}
+
+/* Follow X's color scheme, not the OS preference. Older Chrome uses the theme tint. */
+@supports (color: light-dark(white, black)) {
+  html[data-x-zen-hide-right-rail="true"] {
+    --x-zen-paper: light-dark(rgb(255 255 255 / 86%), rgb(0 0 0 / 18%));
+    --x-zen-glass: light-dark(rgb(255 255 255 / 80%), rgb(239 243 244 / 6%));
+  }
 }
 
 /* X may keep body one viewport tall while its timeline overflows it. */
@@ -36,7 +152,7 @@ html[data-x-zen-hide-right-rail="true"]::before {
   pointer-events: none;
   background-color: #06100c !important;
   background-image:
-    linear-gradient(rgb(0 0 0 / 42%), rgb(0 0 0 / 60%)),
+    linear-gradient(rgb(0 0 0 / 26%), rgb(0 0 0 / 42%)),
     radial-gradient(circle at 8% 26%, rgb(38 166 91 / 22%), transparent 34%),
     radial-gradient(circle at 92% 70%, rgb(16 185 129 / 16%), transparent 38%),
     var(--x-zen-peaceful-background) !important;
@@ -63,8 +179,16 @@ html[data-x-zen-hide-right-rail="true"] [data-app-frame] div:has(> main) {
   margin-inline: auto;
 }
 
-html[data-x-zen-hide-right-rail="true"] [data-app-frame] main {
-  background: var(--x-bg-primary);
+/* Tint only the reading surface, never the posts or their media. */
+html[data-x-zen-hide-right-rail="true"] :is([data-app-frame] main, [data-testid="primaryColumn"]) {
+  min-height: 100dvh;
+  background-color: var(--x-zen-paper) !important;
+  border-inline-color: color-mix(in srgb, currentColor 9%, transparent) !important;
+}
+
+html[data-x-zen-hide-right-rail="true"] [data-app-frame] main .x-page-header-surface::before {
+  background-color: color-mix(in srgb, var(--x-bg-primary, Canvas) 72%, transparent) !important;
+  backdrop-filter: blur(18px) saturate(115%);
 }
 
 [data-app-frame-nav],
@@ -80,6 +204,34 @@ html[data-x-zen-hide-right-rail="true"] [data-app-frame] main {
 
 [data-app-frame-nav] {
   height: 0;
+}
+
+/* One opacity layer keeps the feed, native search, and widgets in sync.
+   Avoid transforms/filters: fixed controls must stay viewport-positioned. */
+html:not([data-x-zen-ui-ready="true"]) body {
+  opacity: 0;
+  visibility: hidden;
+  animation: x-zen-stage-fallback 0s 2500ms forwards;
+}
+
+html[data-x-zen-ui-ready="true"] body {
+  animation: x-zen-stage-enter 450ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes x-zen-stage-enter {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* A missing widget or failed script must never leave X permanently blank. */
+@keyframes x-zen-stage-fallback {
+  to { opacity: 1; visibility: visible; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-x-zen-ui-ready="true"] body {
+    animation: none;
+  }
 }
 
 /* Build the extension chrome off-screen, then reveal it as one stable group. */
@@ -246,9 +398,9 @@ header[role="banner"] [data-testid="SideNav_AccountSwitcher_Button"]
   box-sizing: border-box;
   border: 1px solid color-mix(in srgb, currentColor 14%, transparent);
   border-radius: inherit;
-  background: color-mix(in srgb, currentColor 6%, transparent);
+  background: var(--x-zen-glass, color-mix(in srgb, currentColor 6%, transparent));
   backdrop-filter: blur(12px) saturate(130%);
-  box-shadow: 0 3px 14px rgb(0 0 0 / 9%);
+  box-shadow: none;
   content: "";
   pointer-events: none;
   transition: background 140ms ease, border-color 140ms ease,
@@ -258,9 +410,9 @@ header[role="banner"] [data-testid="SideNav_AccountSwitcher_Button"]
 #x-zen-refresh {
   left: min(
     calc(
-      50vw +
+      50% +
         var(--x-zen-responsive-feed-width, var(--x-zen-feed-width, 900px)) /
-        2 + 16px
+        2 + var(--x-zen-rail-gap, 16px)
     ),
     calc(100vw - 62px)
   );
@@ -296,7 +448,7 @@ header[role="banner"] [data-testid="SideNav_AccountSwitcher_Button"]
 #x-zen-sound:hover::before {
   border-color: rgb(239 243 244 / 18%);
   background: rgb(239 243 244 / 10%);
-  box-shadow: 0 4px 16px rgb(0 0 0 / 12%);
+  box-shadow: none;
 }
 
 #x-zen-refresh:active,
@@ -343,36 +495,25 @@ header[role="banner"] [data-testid="SideNav_AccountSwitcher_Button"]
   position: fixed;
   z-index: 1000;
   top: 44px;
-  right: auto;
+  right: var(--x-zen-gadget-left, 16px);
   bottom: 82px;
-  left: min(
-    calc(
-      50vw +
-        var(--x-zen-responsive-feed-width, var(--x-zen-feed-width, 900px)) /
-        2 + 16px
-    ),
-    calc(100vw - 156px)
-  );
-  width: 150px;
+  width: var(--x-zen-gadget-width, 200px);
+  display: flex;
+  flex-direction: column;
+  /* Unlike the cards, the outline sits directly on the dark wallpaper. */
+  color: #eff3f4;
   pointer-events: none;
-  opacity: 0.72;
-  transition: opacity 160ms ease;
 }
 
 #x-zen-outline[data-empty="true"] {
   display: none;
 }
 
-#x-zen-outline:hover,
-#x-zen-outline:focus-within {
-  opacity: 0.96;
-}
 
 .x-zen-outline-track {
   position: relative;
   display: flex;
-  height: min(50vh, calc(var(--x-zen-outline-count, 1) * 16px));
-  max-height: 50vh;
+  min-height: 0;
   flex-direction: column;
   align-items: stretch;
   justify-content: flex-start;
@@ -383,24 +524,6 @@ header[role="banner"] [data-testid="SideNav_AccountSwitcher_Button"]
   scrollbar-width: none;
 }
 
-.x-zen-outline-current {
-  box-sizing: border-box;
-  height: 14px;
-  min-height: 0;
-  padding: 0 6px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: color-mix(in srgb, currentColor 7%, transparent);
-}
-
-.x-zen-outline-current .x-zen-outline-label {
-  max-width: 114px;
-}
-
-.x-zen-outline-current[hidden] {
-  display: none;
-}
-
 .x-zen-outline-track::-webkit-scrollbar {
   display: none;
 }
@@ -408,10 +531,8 @@ header[role="banner"] [data-testid="SideNav_AccountSwitcher_Button"]
 .x-zen-outline-anchor {
   position: relative;
   display: flex;
-  width: 150px;
-  min-height: 3px;
-  max-height: 14px;
-  flex: 0 0 14px;
+  width: 100%;
+  flex: 0 0 clamp(16px, 2vh, 22px);
   flex-direction: row;
   gap: 7px;
   align-items: center;
@@ -425,31 +546,42 @@ header[role="banner"] [data-testid="SideNav_AccountSwitcher_Button"]
   transition: opacity 140ms ease;
 }
 
+.x-zen-outline-current {
+  box-sizing: border-box;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 7%, transparent);
+}
+
+.x-zen-outline-current[hidden] {
+  display: none;
+}
+
 .x-zen-outline-anchor[data-disconnected="true"] {
   visibility: hidden;
   pointer-events: none;
 }
 
 .x-zen-outline-anchor::before {
-  width: 4px;
-  height: 4px;
+  flex-shrink: 0;
+  width: 6px;
+  height: 6px;
   border-radius: 999px;
   background: currentColor;
   content: "";
   opacity: 0.38;
-  transition: width 140ms ease, height 140ms ease, opacity 140ms ease;
+  transition: opacity 140ms ease;
 }
 
 .x-zen-outline-label {
-  max-width: 126px;
+  min-width: 0;
   overflow: hidden;
-  color: rgb(113 118 123);
-  font: 600 11px/1.25 ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  opacity: 0.58;
+  color: #aeb9b3;
+  font: 500 11px/1.35 ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   text-align: left;
   text-overflow: ellipsis;
-  text-shadow: 0 1px 2px rgb(0 0 0 / 28%);
-  transition: color 140ms ease, opacity 140ms ease;
+  text-shadow: none;
+  transition: color 140ms ease;
   white-space: nowrap;
 }
 
@@ -459,7 +591,7 @@ header[role="banner"] [data-testid="SideNav_AccountSwitcher_Button"]
   width: 6px;
   height: 6px;
   background: rgb(29 155 240);
-  box-shadow: 0 0 8px rgb(29 155 240 / 45%);
+  box-shadow: none;
   opacity: 1;
 }
 
@@ -467,7 +599,6 @@ header[role="banner"] [data-testid="SideNav_AccountSwitcher_Button"]
 .x-zen-outline-anchor:focus-visible .x-zen-outline-label,
 .x-zen-outline-anchor[data-active="true"] .x-zen-outline-label {
   color: rgb(29 155 240);
-  opacity: 1;
 }
 
 .x-zen-outline-anchor:focus-visible {
@@ -485,7 +616,7 @@ header[role="banner"] [data-testid="SideNav_AccountSwitcher_Button"]
   padding: 14px;
   border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
   border-radius: 16px;
-  background: color-mix(in srgb, currentColor 4%, transparent);
+  background: var(--x-zen-glass, color-mix(in srgb, currentColor 4%, transparent));
   backdrop-filter: blur(18px) saturate(115%);
   color: inherit;
   font: 400 13px/1.2 ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -493,15 +624,14 @@ header[role="banner"] [data-testid="SideNav_AccountSwitcher_Button"]
 
 #x-zen-pomodoro,
 #x-zen-weather {
-  opacity: 0.72;
-  transition: opacity 160ms ease;
+  transition: border-color 160ms ease;
 }
 
 #x-zen-pomodoro:hover,
 #x-zen-pomodoro:focus-within,
 #x-zen-weather:hover,
 #x-zen-weather:focus-within {
-  opacity: 0.96;
+  border-color: color-mix(in srgb, currentColor 28%, transparent);
 }
 
 .x-zen-clock {
@@ -525,7 +655,7 @@ header[role="banner"] [data-testid="SideNav_AccountSwitcher_Button"]
 }
 
 .x-zen-clock-date {
-  color: rgb(113 118 123);
+  color: var(--x-zen-muted, rgb(113 118 123));
   font-size: 9px;
   text-align: right;
 }
@@ -543,11 +673,12 @@ header[role="banner"] [data-testid="SideNav_AccountSwitcher_Button"]
 }
 
 .x-zen-pomodoro-heading strong {
-  font-size: 15px;
+  font-size: 13px;
+  font-weight: 600;
 }
 
 .x-zen-pomodoro-status {
-  color: rgb(113 118 123);
+  color: var(--x-zen-muted, rgb(113 118 123));
   font-size: 11px;
 }
 
@@ -603,7 +734,7 @@ header[role="banner"] [data-testid="SideNav_AccountSwitcher_Button"]
   margin-top: 9px;
   padding-top: 8px;
   border-top: 1px solid color-mix(in srgb, currentColor 10%, transparent);
-  color: rgb(113 118 123);
+  color: var(--x-zen-muted, rgb(113 118 123));
   font-size: 9px;
   line-height: 1.45;
 }
@@ -633,7 +764,7 @@ header[role="banner"] [data-testid="SideNav_AccountSwitcher_Button"]
   padding: 14px;
   border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
   border-radius: 16px;
-  background: color-mix(in srgb, currentColor 4%, transparent);
+  background: var(--x-zen-glass, color-mix(in srgb, currentColor 4%, transparent));
   backdrop-filter: blur(18px) saturate(115%);
   color: inherit;
   font: 400 13px/1.3 ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -654,7 +785,8 @@ header[role="banner"] [data-testid="SideNav_AccountSwitcher_Button"]
 }
 
 .x-zen-weather-heading strong {
-  font-size: 15px;
+  font-size: 13px;
+  font-weight: 600;
 }
 
 #x-zen-weather button {
@@ -678,7 +810,7 @@ header[role="banner"] [data-testid="SideNav_AccountSwitcher_Button"]
 
 .x-zen-weather-consent p {
   margin: 14px 0 9px;
-  color: rgb(113 118 123);
+  color: var(--x-zen-muted, rgb(113 118 123));
   font-size: 12px;
 }
 
@@ -687,7 +819,7 @@ header[role="banner"] [data-testid="SideNav_AccountSwitcher_Button"]
 }
 
 .x-zen-weather-temperature {
-  margin-top: 13px;
+  margin-top: 0;
   font-size: clamp(28px, 2.7vw, 36px);
   font-variant-numeric: tabular-nums;
   font-weight: 700;
@@ -700,20 +832,21 @@ header[role="banner"] [data-testid="SideNav_AccountSwitcher_Button"]
 }
 
 .x-zen-weather-place {
-  margin-top: 1px;
+  margin-top: 3px;
+  color: var(--x-zen-muted, rgb(113 118 123));
   font-size: 11px;
-  font-weight: 600;
+  font-weight: 400;
 }
 
 .x-zen-weather-range {
   margin-top: 5px;
-  color: rgb(113 118 123);
+  color: var(--x-zen-muted, rgb(113 118 123));
   font-size: 11px;
 }
 
 .x-zen-weather-footer {
   margin-top: 13px;
-  color: rgb(113 118 123);
+  color: var(--x-zen-muted, rgb(113 118 123));
   font-size: 9px;
 }
 

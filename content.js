@@ -66,7 +66,7 @@
   let waitingForNewPosts = false;
   let newPostsWaitTimer;
   function isExtensionContextAlive() {
-    return Boolean(chrome?.storage);
+    return typeof chrome !== "undefined" && Boolean(chrome.runtime?.id);
   }
 
   const cooldownReady = chrome.storage.local
@@ -179,7 +179,10 @@
 
   async function tryRefresh(trigger) {
     await cooldownReady;
-    if (!isExtensionContextAlive()) return;
+    if (!isExtensionContextAlive()) {
+      location.reload();
+      return;
+    }
     if (Date.now() < refreshCooldownUntil) {
       shakeButton(trigger);
       return;
@@ -187,9 +190,24 @@
 
     refreshCooldownUntil = Date.now() + HOME_COOLDOWN_MS;
     showCooldown(trigger);
-    await chrome.storage.local
-      .set({ [REFRESH_COOLDOWN_KEY]: refreshCooldownUntil })
-      .catch(() => {});
+    try {
+      await chrome.storage.local.set({
+        [REFRESH_COOLDOWN_KEY]: refreshCooldownUntil
+      });
+    } catch (error) {
+      // Reloaded extensions leave old scripts in open tabs. Storage can throw
+      // synchronously here, before there is a Promise to attach a catch to.
+      if (!isExtensionContextAlive() || error?.message?.includes("Extension context invalidated")) {
+        clearNewPostsWait();
+        location.reload();
+        return;
+      }
+      // Other storage failures retain the in-tab cooldown.
+    }
+    if (!isExtensionContextAlive()) {
+      location.reload();
+      return;
+    }
 
     if (refreshPendingPosts()) return;
     const homeLink = document.querySelector(HOME_LINK_SELECTOR);
@@ -201,6 +219,15 @@
     } else if (location.pathname !== "/home") {
       location.assign("/home");
     }
+  }
+
+  function activateHome(trigger) {
+    if (location.pathname === "/home" && window.scrollY > 0) {
+      clearNewPostsWait();
+      window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+      return;
+    }
+    return tryRefresh(trigger);
   }
 
   function createFloatingControl({ id, label, path, shortcut, title }) {
@@ -215,7 +242,9 @@
         <path d="${path}"/>
       </svg>
     `;
-    button.addEventListener("click", () => tryRefresh(button));
+    button.addEventListener("click", () =>
+      id === HOME_BUTTON_ID ? activateHome(button) : tryRefresh(button)
+    );
     document.body.append(button);
     cooldownReady.then(() => {
       if (Date.now() < refreshCooldownUntil) showCooldown(button);
@@ -320,7 +349,7 @@
 
     event.preventDefault();
     event.stopImmediatePropagation();
-    tryRefresh(homeLink);
+    activateHome(homeLink);
   }
 
   function isEditableTarget(target) {

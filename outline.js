@@ -297,10 +297,6 @@
     reconcileTrack(track, orderedButtons);
 
     outline.dataset.empty = String(outlineEntries.length === 0);
-    outline.style.setProperty(
-      "--x-zen-outline-count",
-      String(outlineEntries.length)
-    );
     updateActiveAnchor();
   }
 

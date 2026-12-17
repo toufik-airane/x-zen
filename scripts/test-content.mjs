@@ -7,7 +7,7 @@ const contentSource = await readFile(
   "utf8"
 );
 
-function createContentHarness({ pathname = "/home", pendingPosts, posts = [], landmarks = new Map() } = {}) {
+function createContentHarness({ pathname = "/home", pendingPosts, posts = [], landmarks = new Map(), scrollY = 0, setCooldown = () => {} } = {}) {
   let documentClickHandler;
   let homeClicks = 0;
   let reloads = 0;
@@ -72,6 +72,8 @@ function createContentHarness({ pathname = "/home", pendingPosts, posts = [], la
     }
   };
   const window = {
+    scrollY,
+    scrollTo({ top }) { this.scrollY = top; },
     addEventListener(type, handler) {
       windowListeners.set(type, handler);
     },
@@ -100,11 +102,11 @@ function createContentHarness({ pathname = "/home", pendingPosts, posts = [], la
     }
   };
   const chrome = {
-    runtime: { getURL: (path) => `chrome-extension://test/${path}` },
+    runtime: { id: "test", getURL: (path) => `chrome-extension://test/${path}` },
     storage: {
       local: {
         get: async () => ({}),
-        set: async () => {}
+        set: setCooldown
       },
       onChanged: { addListener() {} },
       sync: { get: async () => ({}) }
@@ -149,8 +151,10 @@ function createContentHarness({ pathname = "/home", pendingPosts, posts = [], la
   return {
     documentElement,
     intervals,
+    get scrollY() { return window.scrollY; },
     get adScans() { return adScans; },
     get homeClicks() { return homeClicks; },
+    invalidate() { chrome.runtime.id = undefined; },
     navigate(path, type = "currententrychange") {
       location.pathname = path;
       (type === "popstate" ? windowListeners : navigationListeners).get(type)?.({});
@@ -220,6 +224,31 @@ assert.deepEqual(
     stopped: true
   }
 );
+
+const scrolledHome = createContentHarness({ scrollY: 1200, pendingPosts: true });
+assert.equal((await scrolledHome.clickHome()).homeClicks, 0, "first Home click must not refresh");
+assert.equal(scrolledHome.scrollY, 0, "first Home click returns to top");
+assert.equal((await scrolledHome.clickHome()).homeClicks, 1, "second click refreshes without a scroll-only cooldown");
+const scrolledOtherRoute = createContentHarness({ pathname: "/notifications", scrollY: 800 });
+assert.equal((await scrolledOtherRoute.clickHome()).homeClicks, 1, "Home still navigates from other routes");
+
+const staleContext = createContentHarness();
+staleContext.invalidate();
+assert.equal((await staleContext.clickHome()).reloads, 1, "a stale tab reloads to reconnect");
+assert.equal(staleContext.homeClicks, 0);
+for (const setCooldown of [
+  () => { throw new Error("Extension context invalidated."); },
+  () => Promise.reject(new Error("Extension context invalidated."))
+]) {
+  const invalidatedDuringWrite = createContentHarness({ setCooldown });
+  const result = await invalidatedDuringWrite.clickHome();
+  assert.equal(result.reloads, 1, "both synchronous and asynchronous invalidation recover");
+  assert.equal(result.homeClicks, 0, "stale code must not forward the click");
+}
+const failedStorage = createContentHarness({
+  setCooldown: () => { throw new Error("Storage unavailable"); }
+});
+assert.equal((await failedStorage.clickHome()).homeClicks, 1, "ordinary write failures retain local refresh behavior");
 
 function adFixture({ timestamp = false, promoted = "", href, nested = false, attachment = true } = {}) {
   const attributes = new Set();

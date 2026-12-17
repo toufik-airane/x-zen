@@ -12,8 +12,8 @@ Current version: **1.1.0** · Requires Chrome 116 or later
 
 ## Highlights
 
-- Removes the right rail, promoted posts, Grok controls, the Chat drawer, and
-  most left navigation.
+- Removes sidebar distractions, promoted posts, Grok controls, the Chat drawer,
+  and most left navigation, while keeping X's native search and suggestions.
 - Centers the feed at an adjustable width from 560 to 1,200 pixels (900 by
   default), capped to fit the window.
 - Makes post text adjustable from 15 to 24 pixels (18 by default), without
@@ -24,11 +24,14 @@ Current version: **1.1.0** · Requires Chrome 116 or later
   four-second refresh cooldown.
 - Adds a local clock and a persistent 15, 30, or 45-minute Pomodoro timer.
 - Adds an optional hourly singing-bowl bell from a bundled local audio file.
-- Adds optional local weather after explicit location consent.
+- Adds optional local weather after explicit location consent, with a small
+  locally drawn condition icon beside the temperature.
 - Adds a post outline for navigation. Standard posts use a short excerpt;
   article posts use their visible article title.
 - Hides extension controls while X displays a photo or video viewer.
 - Supports both X's classic timeline and its redesigned app-frame layout.
+- Reveals the interface with one coordinated fade, respecting reduced-motion
+  preferences and falling back to showing X if startup readiness fails.
 
 The interface uses an original calathea-inspired leaf icon and a locally
 bundled plant background. x-zen is independent and is not affiliated with X
@@ -39,6 +42,7 @@ Corp. or Open-Meteo.
 | Action | Mouse or keyboard |
 | --- | --- |
 | Open Home | Select **Home** |
+| Return to the top without refreshing | Select **Home** while scrolled down on Home; select it again at the top to refresh |
 | Refresh the Home feed | Select **Refresh**, or press `Alt/Option + R` |
 | Start or pause the timer | Select **Start/Pause**, or press `Alt/Option + P` |
 | Select 15, 30, or 45 minutes | Select a preset, or press `Alt/Option + 1`, `2`, or `3` |
@@ -53,10 +57,11 @@ post composer, or message.
 Width and text settings apply to open X tabs without reloading. Existing saved
 widths are preserved; the wider default applies when no width has been saved.
 The popup contains only reading settings; the timer, sound, and weather controls
-remain on X. In the redesigned layout, post backgrounds follow X's active theme
-while the plant background stays fixed outside the reading column, including
-when the timeline extends beyond the page body's height. Photo and video
-viewers temporarily hide that background.
+remain on X. With the right rail removed, the fixed plant background shows
+through the reading column and search field without fading text or media.
+On wide and fullscreen displays, the side tools expand into the available
+space while the feed keeps your chosen width. The outline uses the space
+above Refresh. Photo and video viewers temporarily hide the background.
 
 ## Install
 

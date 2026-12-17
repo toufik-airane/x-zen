@@ -11,7 +11,7 @@ YOUR FEED, YOUR SIZE
 
 LESS CLUTTER
 
-• Removes the right sidebar, promoted posts, Grok controls, the Chat drawer, and most left navigation.
+• Removes sidebar distractions, promoted posts, Grok controls, the Chat drawer, and most left navigation, while keeping X's search bar.
 • Keeps access to your account and adds compact Home and Refresh controls.
 • Uses a four-second refresh cooldown to prevent accidental feed churn.
 • Hides side widgets in smaller windows to give the feed more room.
@@ -21,7 +21,7 @@ OPTIONAL FOCUS TOOLS
 
 • Local clock and a persistent 15, 30, or 45-minute Pomodoro timer, synchronized across X tabs.
 • Compact post outline for navigation, including visible article titles.
-• Opt-in local weather with an approximate city label.
+• Opt-in local weather with an approximate city label and a small condition icon.
 • Optional hourly singing-bowl sound, disabled at the start of each browser session.
 • Keyboard shortcuts that stay inactive while you type in a composer or input.
 

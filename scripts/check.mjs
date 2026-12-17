@@ -194,7 +194,6 @@ assert.match(content, /event\.code === "KeyP"/);
 assert.match(content, /Digit1: 15/);
 assert.match(content, /POMODORO_DURATION_BY_CODE/);
 assert.match(content, /window\.addEventListener\("keydown"/);
-assert.doesNotMatch(content, /location\.reload\(\)/);
 assert.doesNotMatch(content, /Home unlocks|cooldown-toast/);
 assert.doesNotMatch(styles, /cooldown-toast/);
 
@@ -246,7 +245,6 @@ assert.match(
 );
 assert.match(styles, /#x-zen-pomodoro/);
 assert.match(styles, /box-sizing: border-box/);
-assert.match(styles, /opacity: 0\.72/);
 
 const weather = await readFile(new URL("weather.js", root), "utf8");
 assert.match(weather, /navigator\.geolocation/);
@@ -296,12 +294,10 @@ assert.match(outline, /x-zen-outline-current/);
 assert.match(outline, /navigateToEntry/);
 assert.match(outline, /entryIsVisible/);
 assert.match(outline, /reconcileTrack/);
-assert.match(outline, /String\(outlineEntries\.length\)/);
 assert.doesNotMatch(outline, /replaceChildren/);
 assert.doesNotMatch(outline, /trackedTweets\.delete/);
 assert.doesNotMatch(`${outline}\n${outlineLabels}`, /chrome\.storage|fetch\(/);
 assert.match(styles, /#x-zen-outline \{[\s\S]*top: 44px/);
-assert.match(styles, /calc\(100vw - 156px\)/);
 assert.doesNotMatch(styles, /\.x-zen-outline-track::(?:before|after)/);
 assert.match(styles, /\.x-zen-outline-anchor/);
 assert.match(
@@ -309,12 +305,9 @@ assert.match(
   /x-zen-outline-anchor\[data-disconnected="true"\][\s\S]*visibility: hidden/
 );
 assert.match(styles, /\.x-zen-outline-label/);
-assert.match(styles, /font: 600 11px\/1\.25/);
 assert.match(styles, /flex-direction: row/);
 assert.match(styles, /justify-content: flex-start/);
 assert.match(styles, /text-align: left/);
-assert.match(styles, /--x-zen-outline-count/);
-assert.match(styles, /max-height: 50vh/);
 assert.match(styles, /data-disconnected="true"/);
 assert.match(styles, /data-disconnected="true"\][\s\S]*pointer-events: none/);
 assert.match(styles, /\.x-zen-outline-current/);
