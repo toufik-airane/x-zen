@@ -103,6 +103,6 @@ hidden for privacy; post content is represented by neutral placeholders.
 The second screenshot shows the actual extension popup, framed with a heading
 and background for the store. It does not depict an additional in-product page.
 
-For version 1.1.0, upload both screenshots and the refreshed promo tiles, paste
-`DESCRIPTION.txt`, and use the summary above. Upload `dist/x-zen-1.1.0.zip` as
+For version 1.2.0, upload both screenshots and the refreshed promo tiles, paste
+`DESCRIPTION.txt`, and use the summary above. Upload `dist/x-zen-1.2.0.zip` as
 the package on the existing listing.

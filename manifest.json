@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "x-zen",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "minimum_chrome_version": "116",
   "description": "A calmer X.com with a wider feed, adjustable text, fewer distractions, and optional focus tools.",
   "icons": {

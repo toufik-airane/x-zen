@@ -3,7 +3,7 @@
 All notable changes to x-zen are documented here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 1.2.0 — 2026-12-17
 
 - Require **Share approximate location** before weather refresh can request
   location. Ignore scripted clicks and allow retrying a failed cache deletion.
