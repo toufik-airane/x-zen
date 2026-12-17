@@ -12,7 +12,7 @@ function deferred() {
   return { promise, resolve, reject };
 }
 
-function backgroundHarness() {
+function backgroundHarness(timezoneOffset = 0) {
   const listeners = {};
   const event = (name) => ({ addListener(listener) { listeners[name] = listener; } });
   const calls = { alarmCreate: [], alarmClearAll: 0, messages: [], offscreenCreate: 0 };
@@ -45,7 +45,11 @@ function backgroundHarness() {
       onChanged: event("storage")
     }
   };
-  vm.runInNewContext(background, { chrome, console, Date: { now: () => Date.UTC(2026, 7, 20, 18, 45) }, Math });
+  class LocalDate extends Date {
+    static now() { return Date.UTC(2026, 7, 20, 18, 45); }
+    getTimezoneOffset() { return timezoneOffset; }
+  }
+  vm.runInNewContext(background, { chrome, console, Date: LocalDate });
   return {
     calls, state, hooks, listeners,
     setEnabled(enabled) { state.enabled = enabled; listeners.storage({ hourlyBellEnabled: { newValue: enabled } }, "session"); },
@@ -127,6 +131,15 @@ const cases = {
     h.listeners.alarm({ name: "x-zen-hourly-bell" });
     await flush();
     assert.equal(h.calls.messages.filter((message) => message.type === "x-zen-play-hourly-bell").length, plays);
+  },
+  async "local-hour-boundaries"() {
+    for (const [offset, minute] of [[-330, 30], [-345, 15], [210, 30], [-315, 45]]) {
+      const h = backgroundHarness(offset);
+      h.setEnabled(true);
+      await flush();
+      const [, { when }] = h.calls.alarmCreate.at(-1);
+      assert.equal(when, Date.UTC(2026, 7, 20, 19, minute), `local hour for UTC offset ${-offset} minutes`);
+    }
   },
   async "disable-during-offscreen-creation"() {
     const h = backgroundHarness();

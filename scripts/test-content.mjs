@@ -2,20 +2,30 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import vm from "node:vm";
 
+const sharedSource = await readFile(new URL("../shared.js", import.meta.url), "utf8");
 const contentSource = await readFile(
   new URL("../content.js", import.meta.url),
   "utf8"
 );
 
-function createContentHarness({ pathname = "/home", pendingPosts, posts = [], landmarks = new Map(), scrollY = 0, setCooldown = () => {} } = {}) {
+function createContentHarness({
+  pathname = "/home",
+  pendingPosts,
+  posts = [],
+  marked = new Set(),
+  scrollY = 0,
+  setCooldown = () => {},
+  loadSettings = async () => ({})
+} = {}) {
   let documentClickHandler;
+  let storageListener;
+  let feed;
   let homeClicks = 0;
   let reloads = 0;
   const observerCallbacks = new Set();
   const windowListeners = new Map();
   const navigationListeners = new Map();
   const frames = new Map();
-  const intervals = new Map();
   const timers = new Map();
   let nextTimer = 1;
   let adScans = 0;
@@ -52,7 +62,6 @@ function createContentHarness({ pathname = "/home", pendingPosts, posts = [], la
   const document = {
     body: null,
     documentElement,
-    getElementById(id) { return landmarks.get(id) ?? null; },
     addEventListener(type, handler) {
       if (type === "click") documentClickHandler = handler;
     },
@@ -61,9 +70,14 @@ function createContentHarness({ pathname = "/home", pendingPosts, posts = [], la
         return pendingPostsLabel;
       }
       if (selector.includes("AppTabBar_Home_Link")) return homeLink;
+      if (selector.includes("primaryColumn")) return feed;
+      if (document.body && selector.startsWith("#x-zen-")) {
+        return { dataset: {}, setAttribute() {}, removeAttribute() {} };
+      }
       return null;
     },
     querySelectorAll(selector) {
+      if (selector === "[data-x-zen-ad]") return marked;
       if (selector.includes('article[data-testid="tweet"]')) {
         adScans += 1;
         return posts;
@@ -83,21 +97,15 @@ function createContentHarness({ pathname = "/home", pendingPosts, posts = [], la
       }
     },
     cancelAnimationFrame(id) { frames.delete(id); },
-    clearInterval(id) { intervals.delete(id); },
     clearTimeout(id) { timers.delete(id); },
     requestAnimationFrame(callback) {
       const id = nextTimer++;
       frames.set(id, callback);
       return id;
     },
-    setInterval(callback) {
+    setTimeout(callback, delay) {
       const id = nextTimer++;
-      intervals.set(id, callback);
-      return id;
-    },
-    setTimeout(callback) {
-      const id = nextTimer++;
-      timers.set(id, callback);
+      timers.set(id, { callback, delay });
       return id;
     }
   };
@@ -108,8 +116,8 @@ function createContentHarness({ pathname = "/home", pendingPosts, posts = [], la
         get: async () => ({}),
         set: setCooldown
       },
-      onChanged: { addListener() {} },
-      sync: { get: async () => ({}) }
+      onChanged: { addListener(handler) { storageListener = handler; } },
+      sync: { get: loadSettings }
     }
   };
   class MutationObserver {
@@ -123,34 +131,40 @@ function createContentHarness({ pathname = "/home", pendingPosts, posts = [], la
   }
   const location = {
     assign() {},
+    origin: "https://x.com",
     pathname,
     reload() { reloads += 1; }
   };
 
-  vm.runInNewContext(contentSource, {
+  const context = vm.createContext({
     URL,
     Element: class Element {},
     MutationObserver,
     chrome,
     document,
-    globalThis: {
-      X_ZEN: {
-        defaults: {},
-        sanitize: (value) => ({
-          feedWidth: 720,
-          hideRightRail: true,
-          ...value
-        }),
-        storageKey: "settings"
-      }
-    },
     location,
     window
   });
+  vm.runInContext(sharedSource, context);
+  vm.runInContext(contentSource, context);
 
   return {
     documentElement,
-    intervals,
+    changeSettings(newValue) { storageListener({ settings: { newValue } }, "sync"); },
+    mount(hasPosts) {
+      document.body = {};
+      feed = hasPosts === undefined ? null : { querySelector: () => hasPosts ? {} : null };
+      this.mutate();
+    },
+    elapse(ms) {
+      for (const [id, { callback, delay }] of timers) {
+        if (delay > ms) continue;
+        timers.delete(id);
+        callback();
+      }
+      this.flushFrames();
+      this.flushFrames();
+    },
     get scrollY() { return window.scrollY; },
     get adScans() { return adScans; },
     get homeClicks() { return homeClicks; },
@@ -251,17 +265,25 @@ const failedStorage = createContentHarness({
 assert.equal((await failedStorage.clickHome()).homeClicks, 1, "ordinary write failures retain local refresh behavior");
 
 function adFixture({ timestamp = false, promoted = "", href, nested = false, attachment = true } = {}) {
-  const attributes = new Set();
+  const marked = new Set();
   const landmarks = new Map();
+  const marker = {
+    toggleAttribute(name, enabled) {
+      if (name === "data-x-zen-ad" && enabled) marked.add(this);
+    },
+    removeAttribute(name) {
+      if (name === "data-x-zen-ad") marked.delete(this);
+    }
+  };
+  const row = { ...marker };
   const post = {
+    ...marker,
     matches: () => true,
     getAttribute: () => "post-promoted post-time post-text post-attachments",
+    ownerDocument: { getElementById: (id) => landmarks.get(id) },
     contains: (element) => [...landmarks.values()].includes(element),
-    closest: () => null,
-    toggleAttribute(name, enabled) {
-      if (enabled) attributes.add(name);
-      else attributes.delete(name);
-    }
+    closest: () => row,
+    parentElement: { closest: () => nested ? {} : null }
   };
   const link = {
     href,
@@ -274,18 +296,33 @@ function adFixture({ timestamp = false, promoted = "", href, nested = false, att
   if (attachment) landmarks.set("post-attachments", {
     querySelectorAll: () => href === undefined ? [] : [link]
   });
-  const harness = createContentHarness({ posts: [post], landmarks });
+  const posts = [post];
+  const harness = createContentHarness({ posts, marked });
   harness.flushFrames();
-  return { harness, attributes, link };
+  return {
+    harness, link, posts,
+    get hidden() { return marked.has(post); },
+    get rowHidden() { return marked.has(row); }
+  };
 }
 
 const unlabeledAd = adFixture({ href: "https://example.com/?twclid=paid-click" });
-assert.equal(unlabeledAd.attributes.has("data-x-zen-ad"), true, "unlabeled sponsored card is hidden");
+assert.equal(unlabeledAd.hidden, true, "unlabeled sponsored card is hidden");
+assert.equal(unlabeledAd.rowHidden, true);
 unlabeledAd.link.href = "https://example.com/organic";
 unlabeledAd.harness.mutate();
 unlabeledAd.harness.flushFrames();
-assert.equal(unlabeledAd.attributes.has("data-x-zen-ad"), false, "recycled organic card is restored");
-assert.equal(adFixture({ promoted: "Ad" }).attributes.has("data-x-zen-ad"), true);
+assert.equal(unlabeledAd.hidden, false, "recycled organic card is restored");
+assert.equal(unlabeledAd.rowHidden, false);
+const recycled = adFixture({ promoted: "Ad" });
+assert.equal(recycled.hidden, true);
+recycled.posts.pop();
+recycled.harness.mutate();
+recycled.harness.flushFrames();
+assert.equal(recycled.hidden, false, "a reused node must be restored even when it is no longer a post");
+assert.equal(recycled.rowHidden, false);
+const quotedAd = adFixture({ promoted: "Ad", nested: true });
+assert.equal(quotedAd.rowHidden, false, "a promoted quote must not hide its organic parent");
 for (const options of [
   { timestamp: true, href: "https://example.com/?twclid=shared" },
   { attachment: false, href: "https://example.com/?twclid=in-post-text" },
@@ -294,7 +331,7 @@ for (const options of [
   { href: "https://example.com/?other=twclid=fake" },
   {}
 ]) {
-  assert.equal(adFixture(options).attributes.has("data-x-zen-ad"), false, "organic or quoted content stays visible");
+  assert.equal(adFixture(options).hidden, false, "organic or quoted content stays visible");
 }
 
 const quietFeed = createContentHarness();
@@ -330,13 +367,37 @@ pendingRoute.addPendingPosts();
 pendingRoute.mutate();
 assert.equal(pendingRoute.homeClicks, 1, "leaving Home cancels a pending refresh");
 
+let resolveSettings;
+const settings = createContentHarness({
+  loadSettings: () => new Promise((resolve) => { resolveSettings = resolve; })
+});
+settings.changeSettings({ hideRightRail: false });
+resolveSettings({ settings: { hideRightRail: true } });
+await new Promise((resolve) => setImmediate(resolve));
+assert.equal(settings.documentElement.dataset.xZenHideRightRail, "false", "a late read cannot undo a popup edit");
+
+const ready = createContentHarness();
+ready.mount(false);
+ready.elapse(0);
+assert.notEqual(ready.documentElement.dataset.xZenUiReady, "true");
+ready.mount(true);
+ready.elapse(0);
+assert.equal(ready.documentElement.dataset.xZenUiReady, "true", "posts arriving must reveal the feed immediately");
+
+const empty = createContentHarness();
+empty.mount(false);
+empty.elapse(1000);
+assert.equal(empty.documentElement.dataset.xZenUiReady, "true", "an empty feed must still reveal the controls");
+
 const restored = createContentHarness();
-restored.dispatch("pagehide", { persisted: true });
-assert.equal(restored.intervals.size, 0);
-restored.dispatch("pageshow", { persisted: true });
-assert.equal(restored.intervals.size, 1, "restored pages must resume UI readiness checks");
-restored.dispatch("pagehide", { persisted: true });
-restored.dispatch("pageshow", { persisted: true });
-assert.equal(restored.intervals.size, 1, "repeated restores must not multiply readiness checks");
+restored.mount();
+for (let i = 0; i < 2; i++) {
+  restored.dispatch("pagehide", { persisted: true });
+  restored.elapse(2500);
+  assert.notEqual(restored.documentElement.dataset.xZenUiReady, "true");
+  restored.dispatch("pageshow", { persisted: true });
+}
+restored.elapse(2500);
+assert.equal(restored.documentElement.dataset.xZenUiReady, "true", "even without a timeline, restored controls must become usable");
 
 console.log("content refresh tests passed.");

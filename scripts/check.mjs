@@ -146,14 +146,6 @@ assert.match(
   /#x-zen-sound \{[\s\S]*var\(--x-zen-gadget-left, 16px\)[\s\S]*var\(--x-zen-gadget-width, 200px\) - 98px/
 );
 assert.match(styles, /#x-zen-pomodoro \{[\s\S]*top: 104px/);
-assert.match(
-  styles,
-  /#x-zen-pomodoro \{[\s\S]*left: var\(--x-zen-gadget-left, 16px\)/
-);
-assert.match(
-  styles,
-  /#x-zen-weather \{[\s\S]*left: var\(--x-zen-gadget-left, 16px\)/
-);
 assert.match(styles, /backdrop-filter: blur\(12px\)/);
 assert.match(styles, /AppTabBar_Home_Link/);
 assert.match(styles, /background: transparent/);
@@ -181,10 +173,6 @@ assert.match(content, /HOME_BUTTON_ID/);
 assert.match(content, /createFloatingControl/);
 assert.match(content, /REFRESH_COOLDOWN_KEY/);
 assert.match(content, /CORE_INTERFACE_SELECTORS/);
-assert.match(content, /UI_REVEAL_FALLBACK_MS = 1000/);
-assert.match(content, /scheduleInterfaceReveal/);
-assert.match(content, /dataset\.xZenUiReady = "true"/);
-assert.match(content, /setInterval\(scheduleInterfaceReveal, 25\)/);
 assert.match(content, /chrome\.storage\.local\.set|chrome\.storage\.local\s*\n\s*\.set/);
 assert.match(content, /homeLink\.click\(\)/);
 assert.match(content, /handleKeyboardShortcut/);
@@ -201,7 +189,6 @@ const shared = await readFile(new URL("shared.js", root), "utf8");
 const context = vm.createContext({ globalThis: {} });
 vm.runInContext(shared, context);
 
-let now = 1000;
 const { sanitize } = context.globalThis.X_ZEN;
 assert.equal(sanitize({ feedWidth: 847 }).feedWidth, 840);
 assert.equal(sanitize({ feedWidth: 200 }).feedWidth, 560);
@@ -233,8 +220,6 @@ assert.match(pomodoro, /x-zen-pomodoro/);
 assert.match(pomodoro, /x-zen-clock-time/);
 assert.match(pomodoro, /Intl\.DateTimeFormat/);
 assert.match(pomodoro, /CLOCK_FORMATTER/);
-assert.match(pomodoro, /formatDuration/);
-assert.match(pomodoro, /timer\.dateTime = formatDuration\(remainingMs\)/);
 assert.match(pomodoro, /bootObserver\.disconnect/);
 assert.doesNotMatch(pomodoro, /new MutationObserver\(ensureWidget\)/);
 assert.match(pomodoro, /aria-keyshortcuts="Alt\+P"/);

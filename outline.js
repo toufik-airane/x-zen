@@ -5,12 +5,11 @@
   const SCAN_DELAY_MS = 140;
   const DISCONNECTED_GRACE_MS = 2000;
   const TOP_READING_OFFSET_PX = 96;
-  const { getAnchorLabel, getPostLandmark } = globalThis.X_ZEN_OUTLINE_LABELS;
-  const POST_SELECTOR =
-    'article[data-testid="tweet"], [role="article"][data-href]';
+  const { POST_SELECTOR, getPostLandmark, isPageMutation } = globalThis.X_ZEN;
+  const { getAnchorLabel } = globalThis.X_ZEN_OUTLINE_LABELS;
   const entriesByKey = new Map();
-  const outlineEntries = [];
   const fallbackKeys = new WeakMap();
+  let outlineEntries = [];
   let nextAnchorNumber = 1;
   let nextFallbackKey = 1;
   let scanTimer;
@@ -32,10 +31,6 @@
       Boolean(article.closest('[data-testid="primaryColumn"], main')) &&
       !article.parentElement?.closest(POST_SELECTOR)
     );
-  }
-
-  function getTrackableArticles() {
-    return [...document.querySelectorAll(POST_SELECTOR)].filter(isTrackable);
   }
 
   function getArticleKey(article) {
@@ -71,7 +66,7 @@
     outline.setAttribute("aria-label", "Tweet outline");
     outline.dataset.empty = "true";
     outline.innerHTML = `
-      <button type="button" class="x-zen-outline-anchor x-zen-outline-current" hidden>
+      <button type="button" class="x-zen-outline-anchor x-zen-outline-current" data-active="true" aria-current="true" hidden>
         <span class="x-zen-outline-label"></span>
       </button>
       <div class="x-zen-outline-track"></div>
@@ -94,7 +89,8 @@
       entry.button.dataset.anchorNumber
     );
     const labelElement = entry.button.querySelector(".x-zen-outline-label");
-    if (labelElement.textContent !== label) labelElement.textContent = label;
+    if (labelElement.textContent === label) return;
+    labelElement.textContent = label;
     entry.button.setAttribute("aria-label", `Go to post: ${label}`);
     entry.button.title = label;
   }
@@ -106,13 +102,14 @@
     ) return;
     const rect = entry.article.getBoundingClientRect();
     entry.lastKnownTop = window.scrollY + rect.top;
+    return rect;
   }
 
   function navigateToEntry(entry) {
     const behavior = matchMedia("(prefers-reduced-motion: reduce)").matches
       ? "auto"
       : "smooth";
-    if (isTrackable(entry.article)) rememberPosition(entry);
+    rememberPosition(entry);
     if (!Number.isFinite(entry.lastKnownTop)) return;
     window.scrollTo({
       top: Math.max(0, entry.lastKnownTop - TOP_READING_OFFSET_PX),
@@ -124,7 +121,17 @@
     const button = document.querySelector(".x-zen-outline-current");
     const track = document.querySelector(".x-zen-outline-track");
     if (!button || !track) return;
-    currentEntry = entry;
+    if (currentEntry !== entry) {
+      if (currentEntry) {
+        currentEntry.button.dataset.active = "false";
+        currentEntry.button.removeAttribute("aria-current");
+      }
+      if (entry) {
+        entry.button.dataset.active = "true";
+        entry.button.setAttribute("aria-current", "true");
+      }
+      currentEntry = entry;
+    }
     const entryIsVisible = Boolean(
       entry &&
         entry.button.dataset.disconnected !== "true" &&
@@ -132,37 +139,25 @@
         entry.button.offsetTop + entry.button.offsetHeight <=
           track.scrollTop + track.clientHeight
     );
-    button.hidden = !entry || entryIsVisible;
-    if (!entry) return;
+    const hidden = !entry || entryIsVisible;
+    if (button.hidden !== hidden) button.hidden = hidden;
+    if (hidden || button.title === entry.button.title) return;
 
-    const label = entry.button.querySelector(".x-zen-outline-label").textContent;
-    const labelElement = button.querySelector(".x-zen-outline-label");
-    if (labelElement.textContent !== label) labelElement.textContent = label;
+    const label = entry.button.title;
+    button.querySelector(".x-zen-outline-label").textContent = label;
     button.setAttribute("aria-label", `Current post: ${label}`);
     button.title = label;
-    button.dataset.active = "true";
-    button.setAttribute("aria-current", "true");
   }
 
   function createEntry(article, key) {
-    const anchorNumber = nextAnchorNumber++;
-    const entry = {
-      article,
-      button: null,
-      disconnectedAt: null,
-      key,
-      lastKnownTop: null
-    };
     const button = document.createElement("button");
-    entry.button = button;
+    const entry = { article, button, disconnectedAt: null, key, lastKnownTop: null };
     button.type = "button";
     button.className = "x-zen-outline-anchor";
-    button.dataset.anchorNumber = String(anchorNumber);
+    button.dataset.anchorNumber = String(nextAnchorNumber++);
     const label = document.createElement("span");
     label.className = "x-zen-outline-label";
     button.append(label);
-    updateAnchorLabel(entry);
-    rememberPosition(entry);
     button.addEventListener("click", () => {
       updateCurrentAnchor(entry);
       navigateToEntry(entry);
@@ -170,26 +165,15 @@
     return entry;
   }
 
-  function removeEntry(entry) {
-    entry.button.remove();
-    entriesByKey.delete(entry.key);
-    const index = outlineEntries.indexOf(entry);
-    if (index !== -1) outlineEntries.splice(index, 1);
-  }
-
   function updateActiveAnchor() {
     activeFrame = undefined;
-    let nearestButton;
     let nearestEntry;
     let nearestDistance = Number.POSITIVE_INFINITY;
 
     for (const entry of outlineEntries) {
-      if (
-        !isTrackable(entry.article) ||
-        getArticleKey(entry.article) !== entry.key
-      ) continue;
-      rememberPosition(entry);
-      const rect = entry.article.getBoundingClientRect();
+      if (entry.disconnectedAt !== null) continue;
+      const rect = rememberPosition(entry);
+      if (!rect) continue;
       const distance =
         rect.top <= TOP_READING_OFFSET_PX && rect.bottom >= TOP_READING_OFFSET_PX
           ? 0
@@ -199,17 +183,10 @@
             );
       if (distance < nearestDistance) {
         nearestDistance = distance;
-        nearestButton = entry.button;
         nearestEntry = entry;
       }
     }
 
-    for (const button of document.querySelectorAll(".x-zen-outline-anchor")) {
-      const active = button === nearestButton;
-      button.dataset.active = String(active);
-      if (active) button.setAttribute("aria-current", "true");
-      else button.removeAttribute("aria-current");
-    }
     updateCurrentAnchor(nearestEntry);
   }
 
@@ -219,12 +196,8 @@
     }
   }
 
-  function reconcileTrack(track, orderedButtons) {
-    const expectedButtons = new Set(orderedButtons);
-    for (const button of [...track.children]) {
-      if (!expectedButtons.has(button)) button.remove();
-    }
-    orderedButtons.forEach((button, index) => {
+  function reconcileTrack(track) {
+    outlineEntries.forEach(({ button }, index) => {
       const currentButton = track.children[index];
       if (currentButton !== button) {
         track.insertBefore(button, currentButton ?? null);
@@ -237,64 +210,54 @@
     const outline = ensureOutline();
     if (!outline) return;
 
-    const articles = getTrackableArticles();
     const currentKeys = new Set();
     const currentEntries = [];
-    articles.forEach((article) => {
+    for (const article of document.querySelectorAll(POST_SELECTOR)) {
+      if (!isTrackable(article)) continue;
       const key = getArticleKey(article);
-      if (currentKeys.has(key)) return;
+      if (currentKeys.has(key)) continue;
       currentKeys.add(key);
       let entry = entriesByKey.get(key);
       if (!entry) {
         entry = createEntry(article, key);
         entriesByKey.set(key, entry);
-        outlineEntries.push(entry);
       } else {
         entry.article = article;
       }
 
-      entry.disconnectedAt = null;
-      entry.button.dataset.disconnected = "false";
+      if (entry.disconnectedAt !== null) {
+        entry.disconnectedAt = null;
+        entry.button.dataset.disconnected = "false";
+      }
       updateAnchorLabel(entry);
-      rememberPosition(entry);
       currentEntries.push(entry);
-    });
+    }
 
     window.clearTimeout(staleCleanupTimer);
     let nextCleanupDelay = Number.POSITIVE_INFINITY;
     const now = Date.now();
-    for (const entry of [...outlineEntries]) {
-      if (isPromoted(entry.article)) {
-        removeEntry(entry);
-        continue;
-      }
+    for (const entry of outlineEntries) {
       if (currentKeys.has(entry.key)) continue;
 
-      entry.disconnectedAt ??= now;
-      entry.button.dataset.disconnected = "true";
+      if (entry.disconnectedAt === null) {
+        entry.disconnectedAt = now;
+        entry.button.dataset.disconnected = "true";
+      }
       const remaining = DISCONNECTED_GRACE_MS - (now - entry.disconnectedAt);
-      if (remaining <= 0) removeEntry(entry);
-      else nextCleanupDelay = Math.min(nextCleanupDelay, remaining);
+      if (remaining <= 0 || isPromoted(entry.article)) {
+        entry.button.remove();
+        entriesByKey.delete(entry.key);
+      } else {
+        currentEntries.push(entry);
+        nextCleanupDelay = Math.min(nextCleanupDelay, remaining);
+      }
     }
     if (Number.isFinite(nextCleanupDelay)) {
-      staleCleanupTimer = window.setTimeout(
-        scheduleScan,
-        nextCleanupDelay + SCAN_DELAY_MS
-      );
+      staleCleanupTimer = window.setTimeout(scheduleScan, nextCleanupDelay);
     }
 
-    const track = outline.querySelector(".x-zen-outline-track");
-    const disconnectedEntries = outlineEntries.filter(
-      (entry) => !currentKeys.has(entry.key)
-    );
-    outlineEntries.splice(
-      0,
-      outlineEntries.length,
-      ...currentEntries,
-      ...disconnectedEntries
-    );
-    const orderedButtons = outlineEntries.map((entry) => entry.button);
-    reconcileTrack(track, orderedButtons);
+    outlineEntries = currentEntries;
+    reconcileTrack(outline.querySelector(".x-zen-outline-track"));
 
     outline.dataset.empty = String(outlineEntries.length === 0);
     updateActiveAnchor();
@@ -307,14 +270,11 @@
   }
 
   const observer = new MutationObserver((records) => {
-    if (records.some(({ target }) => {
-      const element = target.nodeType === 1 ? target : target.parentElement;
-      return !element?.closest('[id^="x-zen-"]');
-    })) scheduleScan();
+    if (records.some(isPageMutation)) scheduleScan();
   });
   const observerOptions = {
     attributes: true,
-    attributeFilter: ["data-x-zen-ad", "data-href", "aria-labelledby", "id"],
+    attributeFilter: ["data-x-zen-ad", "data-href", "data-testid", "aria-labelledby", "href", "id", "role"],
     characterData: true,
     childList: true,
     subtree: true

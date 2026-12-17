@@ -1,6 +1,7 @@
 (function defineOutlineLabels(global) {
   "use strict";
 
+  const { getPostLandmark } = globalThis.X_ZEN;
   const MAX_LABEL_WORDS = 5;
   const MAX_LABEL_CHARACTERS = 48;
   const ARTICLE_TITLE_SELECTORS = [
@@ -17,16 +18,6 @@
     return value?.replace(/\s+/g, " ").trim() ?? "";
   }
 
-  function getPostLandmark(article, suffix) {
-    const ids = article.getAttribute("aria-labelledby")?.split(/\s+/) ?? [];
-    for (const id of ids) {
-      if (!id.endsWith(`-${suffix}`)) continue;
-      const element = article.ownerDocument.getElementById(id);
-      if (element && article.contains(element)) return element;
-    }
-    return null;
-  }
-
   function getArticleTitle(article) {
     for (const selector of ARTICLE_TITLE_SELECTORS) {
       const title = normalizeLabelText(article.querySelector(selector)?.textContent);
@@ -38,19 +29,16 @@
     );
     if (!articleCard) return "";
 
-    const candidates = [
-      ...articleCard.querySelectorAll('[dir="auto"], [dir="ltr"]')
-    ]
-      .map((element) => normalizeLabelText(element.textContent))
-      .filter(
-        (text, index, values) =>
-          text.length >= 8 &&
-          /\s/.test(text) &&
-          !/^https?:\/\//i.test(text) &&
-          !/^(x|twitter)\.com$/i.test(text) &&
-          values.indexOf(text) === index
-      );
-    return candidates[0] ?? "";
+    for (const element of articleCard.querySelectorAll('[dir="auto"], [dir="ltr"]')) {
+      const text = normalizeLabelText(element.textContent);
+      if (
+        text.length >= 8 &&
+        /\s/.test(text) &&
+        !/^https?:\/\//i.test(text) &&
+        !/^(x|twitter)\.com$/i.test(text)
+      ) return text;
+    }
+    return "";
   }
 
   function getAnchorLabel(article, anchorNumber) {
@@ -66,7 +54,7 @@
     );
     if (!postText) return `Media post ${anchorNumber}`;
 
-    const words = postText.split(" ");
+    const words = postText.split(" ", MAX_LABEL_WORDS + 1);
     const firstWords = words.slice(0, MAX_LABEL_WORDS).join(" ");
     const clipped = firstWords.slice(0, MAX_LABEL_CHARACTERS).trimEnd();
     return words.length > MAX_LABEL_WORDS || firstWords.length > clipped.length
@@ -74,8 +62,5 @@
       : clipped;
   }
 
-  global.X_ZEN_OUTLINE_LABELS = Object.freeze({
-    getAnchorLabel,
-    getPostLandmark
-  });
+  global.X_ZEN_OUTLINE_LABELS = Object.freeze({ getAnchorLabel });
 })(globalThis);

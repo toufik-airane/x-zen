@@ -1,15 +1,14 @@
 (function startXZen() {
   "use strict";
 
-  const { defaults, sanitize, storageKey } = globalThis.X_ZEN;
+  const { POST_SELECTOR, defaults, getPostLandmark, isPageMutation, sanitize, storageKey } =
+    globalThis.X_ZEN;
   const HOME_COOLDOWN_MS = 4000;
   const BACKGROUND_ASSET_PATH = "assets/backgrounds/peaceful-plants.jpg";
   const HOME_LINK_SELECTOR =
     'a[data-testid="AppTabBar_Home_Link"], a[href="/home"][role="link"], nav[aria-label="Primary"] a[href="/home"]';
   const NEW_POSTS_PILL_SELECTOR =
     '[data-testid="primaryColumn"] [data-testid="pillLabel"]';
-  const POST_SELECTOR =
-    'article[data-testid="tweet"], [role="article"][data-href][aria-labelledby]';
   const HOME_BUTTON_ID = "x-zen-home";
   const REFRESH_BUTTON_ID = "x-zen-refresh";
   const REFRESH_COOLDOWN_KEY = "refreshCooldownUntil";
@@ -20,7 +19,8 @@
     "#x-zen-pomodoro",
     "#x-zen-weather"
   ]);
-  const UI_REVEAL_FALLBACK_MS = 1000;
+  const EMPTY_FEED_DELAY_MS = 1000;
+  const UI_REVEAL_DEADLINE_MS = 2500;
   const MEDIA_VIEWER_PATH_PATTERN =
     /\/(?:[^/]+\/status\/\d+\/(?:photo|video)\/\d+|[^/]+\/(?:photo|header_photo))\/?$/;
   const MEDIA_VIEWER_SELECTOR =
@@ -60,11 +60,13 @@
   let forwardingRefresh = false;
   let refreshCooldownUntil = 0;
   let cooldownTimer;
-  let interfaceReadyTimer;
-  let revealFallbackTimer;
+  let emptyFeedTimer;
+  let revealDeadline;
   let revealFrame;
   let waitingForNewPosts = false;
   let newPostsWaitTimer;
+  let settingsChanged = false;
+
   function isExtensionContextAlive() {
     return typeof chrome !== "undefined" && Boolean(chrome.runtime?.id);
   }
@@ -291,13 +293,15 @@
     scheduleInterfaceReveal();
   }
 
+  function clearRevealTimers() {
+    window.clearTimeout(emptyFeedTimer);
+    window.clearTimeout(revealDeadline);
+    emptyFeedTimer = undefined;
+    revealDeadline = undefined;
+  }
+
   function revealInterface() {
-    if (document.documentElement.dataset.xZenUiReady === "true") return;
-    window.clearTimeout(revealFallbackTimer);
-    revealFallbackTimer = undefined;
-    window.clearInterval(interfaceReadyTimer);
-    interfaceReadyTimer = undefined;
-    if (revealFrame !== undefined) return;
+    clearRevealTimers();
     revealFrame = window.requestAnimationFrame(() => {
       revealFrame = window.requestAnimationFrame(() => {
         revealFrame = undefined;
@@ -307,23 +311,24 @@
   }
 
   function scheduleInterfaceReveal() {
-    if (document.documentElement.dataset.xZenUiReady === "true") return;
-    const primaryColumn = document.querySelector('[data-testid="primaryColumn"], main');
-    const coreReady = CORE_INTERFACE_SELECTORS.every((selector) =>
-      document.querySelector(selector)
-    );
-    if (!primaryColumn || !coreReady) return;
+    if (
+      !document.body ||
+      revealFrame !== undefined ||
+      document.documentElement.dataset.xZenUiReady === "true"
+    ) return;
 
-    const feedHasContent = Boolean(
-      primaryColumn.querySelector(POST_SELECTOR)
-    );
-    if (feedHasContent) {
+    // DOM mutations signal readiness. A missing widget must not block the rest.
+    if (revealDeadline === undefined) {
+      revealDeadline = window.setTimeout(revealInterface, UI_REVEAL_DEADLINE_MS);
+    }
+    const primaryColumn = document.querySelector('[data-testid="primaryColumn"], main');
+    if (!primaryColumn) return;
+    if (!CORE_INTERFACE_SELECTORS.every((selector) => document.querySelector(selector))) return;
+
+    if (primaryColumn.querySelector(POST_SELECTOR)) {
       revealInterface();
-    } else if (revealFallbackTimer === undefined) {
-      revealFallbackTimer = window.setTimeout(
-        revealInterface,
-        UI_REVEAL_FALLBACK_MS
-      );
+    } else if (emptyFeedTimer === undefined) {
+      emptyFeedTimer = window.setTimeout(revealInterface, EMPTY_FEED_DELAY_MS);
     }
   }
 
@@ -407,52 +412,51 @@
   }
 
   function isPromotedPost(article) {
-    if (article.matches('[role="article"][data-href][aria-labelledby]')) {
-      const landmarkIds = article.getAttribute("aria-labelledby").split(/\s+/);
-      const landmark = (suffix) => {
-        const id = landmarkIds.find((value) => value.endsWith(suffix));
-        const element = id ? document.getElementById(id) : null;
-        return element && article.contains(element) ? element : null;
-      };
-      if (landmark("-promoted")?.textContent.trim()) return true;
+    if (article.matches('[role="article"][data-href]')) {
+      const ids = article.getAttribute("aria-labelledby")?.split(/\s+/);
+      if (!ids) return false;
+      if (getPostLandmark(article, "promoted", ids)?.textContent.trim()) return true;
       // Some sponsored cards omit the disclosure and timestamp. Require an
       // ad-click identifier in the post's own attachments, never its text.
-      if (landmark("-time")) return false;
-      const attachments = landmark("-attachments");
-      return [...(attachments?.querySelectorAll('a[href*="twclid="]') ?? [])].some(
-        (link) => {
-          if (link.closest(POST_SELECTOR) !== article) return false;
-          try {
-            const url = new URL(link.getAttribute("href"), location.origin);
-            return /^https?:$/.test(url.protocol) && Boolean(url.searchParams.get("twclid"));
-          } catch {
-            return false;
-          }
+      if (getPostLandmark(article, "time", ids)) return false;
+      const attachments = getPostLandmark(article, "attachments", ids);
+      if (!attachments) return false;
+      for (const link of attachments.querySelectorAll('a[href*="twclid="]')) {
+        if (link.closest(POST_SELECTOR) !== article) continue;
+        try {
+          const url = new URL(link.getAttribute("href"), location.origin);
+          if (/^https?:$/.test(url.protocol) && url.searchParams.get("twclid")) return true;
+        } catch {
+          // A malformed link says nothing about other attachments.
         }
-      );
+      }
+      return false;
     }
 
-    return [...article.querySelectorAll("span")].some(
-      (span) =>
+    for (const span of article.querySelectorAll("span")) {
+      if (
         AD_LABELS.has(span.textContent.trim()) &&
-        !span.closest('[data-testid="tweetText"], [data-testid="User-Name"]')
-    );
+        !span.closest('[data-testid="tweetText"], [data-testid="User-Name"]') &&
+        span.closest(POST_SELECTOR) === article
+      ) return true;
+    }
+    return false;
   }
 
   function markPromotedPosts() {
     adScanFrame = undefined;
-    const promotedRows = new Set();
+    const promoted = new Set();
     for (const article of document.querySelectorAll(POST_SELECTOR)) {
-      const isAd = isPromotedPost(article);
-      article.toggleAttribute("data-x-zen-ad", isAd);
+      if (!isPromotedPost(article)) continue;
+      promoted.add(article);
       const row = article.closest("li[data-index]");
-      if (isAd && row) promotedRows.add(row);
+      if (row && !article.parentElement?.closest(POST_SELECTOR)) promoted.add(row);
     }
-    // Recycled virtual rows must lose the marker when their post changes.
-    for (const row of document.querySelectorAll("li[data-index][data-x-zen-ad]")) {
-      if (!promotedRows.has(row)) row.removeAttribute("data-x-zen-ad");
+    // Recycled nodes can lose the attributes that originally identified them.
+    for (const node of document.querySelectorAll("[data-x-zen-ad]")) {
+      if (!promoted.has(node)) node.removeAttribute("data-x-zen-ad");
     }
-    for (const row of promotedRows) row.toggleAttribute("data-x-zen-ad", true);
+    for (const node of promoted) node.toggleAttribute("data-x-zen-ad", true);
   }
 
   function scheduleAdScan() {
@@ -465,17 +469,17 @@
   }
 
   applySettings(defaults);
-  updateMediaViewerState();
 
   chrome.storage.sync
     .get(storageKey)
     .then((result) => {
-      applySettings(result[storageKey]);
+      if (!settingsChanged) applySettings(result[storageKey]);
     })
     .catch(() => {});
 
   chrome.storage.onChanged.addListener((changes, areaName) => {
     if (areaName === "sync" && changes[storageKey]) {
+      settingsChanged = true;
       applySettings(changes[storageKey].newValue);
     }
   });
@@ -490,40 +494,27 @@
 
   document.addEventListener("click", handleHomeClick, true);
   window.addEventListener("keydown", handleKeyboardShortcut, true);
-  window.addEventListener(
-    "pagehide",
-    () => {
-      window.clearTimeout(revealFallbackTimer);
-      revealFallbackTimer = undefined;
-      clearNewPostsWait();
-      window.clearInterval(interfaceReadyTimer);
-      interfaceReadyTimer = undefined;
-      window.cancelAnimationFrame(revealFrame);
-      revealFrame = undefined;
-      window.cancelAnimationFrame(adScanFrame);
-      adScanFrame = undefined;
-    }
-  );
+  window.addEventListener("pagehide", () => {
+    clearRevealTimers();
+    clearNewPostsWait();
+    window.cancelAnimationFrame(revealFrame);
+    revealFrame = undefined;
+    window.cancelAnimationFrame(adScanFrame);
+    adScanFrame = undefined;
+  });
   window.addEventListener("pageshow", (event) => {
-    if (!event.persisted) return;
-    if (document.documentElement.dataset.xZenUiReady !== "true") {
-      interfaceReadyTimer = window.setInterval(scheduleInterfaceReveal, 25);
-    }
-    scheduleAdScan();
+    if (event.persisted) scheduleAdScan();
   });
   new MutationObserver((records) => {
-    if (records.some(({ target }) => {
-      const element = target.nodeType === 1 ? target : target.parentElement;
-      return !element?.closest('[id^="x-zen-"]');
-    })) scheduleAdScan();
+    if (records.some(isPageMutation)) scheduleAdScan();
   }).observe(document.documentElement, {
     childList: true,
     subtree: true,
     characterData: true,
     attributes: true,
-    attributeFilter: ["aria-labelledby", "data-href", "data-open", "href", "id"]
+    attributeFilter: [
+      "aria-labelledby", "data-href", "data-index", "data-open", "data-testid", "href", "id", "role"
+    ]
   });
-  interfaceReadyTimer = window.setInterval(scheduleInterfaceReveal, 25);
   scheduleAdScan();
-  ensureInterfaceControls();
 })();

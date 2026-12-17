@@ -5,6 +5,7 @@
   const DEFAULT_MINUTES = 15;
   const VALID_DURATIONS = new Set([15, 30, 45]);
   const SECOND = 1000;
+  const MINUTE = 60 * SECOND;
   const CLOCK_FORMATTER = new Intl.DateTimeFormat(undefined, {
     hour: "2-digit",
     minute: "2-digit"
@@ -17,14 +18,14 @@
   let state = createResetState(DEFAULT_MINUTES);
   let bootObserver;
   let tickTimer;
-  let completionSaved = false;
+  let clockMinute;
   let stateReady = false;
 
   function createResetState(durationMinutes) {
     return {
       durationMinutes,
       endAt: null,
-      remainingMs: durationMinutes * 60 * SECOND,
+      remainingMs: durationMinutes * MINUTE,
       running: false
     };
   }
@@ -33,7 +34,7 @@
     const durationMinutes = VALID_DURATIONS.has(value?.durationMinutes)
       ? value.durationMinutes
       : DEFAULT_MINUTES;
-    const maximum = durationMinutes * 60 * SECOND;
+    const maximum = durationMinutes * MINUTE;
     const remainingMs = Number.isFinite(value?.remainingMs)
       ? Math.min(maximum, Math.max(0, value.remainingMs))
       : maximum;
@@ -43,28 +44,15 @@
     return { durationMinutes, endAt, remainingMs, running };
   }
 
-  function getRemainingMs() {
-    return state.running
-      ? Math.max(0, state.endAt - Date.now())
-      : state.remainingMs;
+  function getRemainingMs(now) {
+    return state.running ? Math.max(0, state.endAt - now) : state.remainingMs;
   }
 
-  function formatTime(milliseconds) {
-    const totalSeconds = Math.max(0, Math.ceil(milliseconds / SECOND));
-    const minutes = Math.floor(totalSeconds / 60);
-    const seconds = totalSeconds % 60;
-    return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
-  }
-
-  function formatDuration(milliseconds) {
-    const totalSeconds = Math.max(0, Math.ceil(milliseconds / SECOND));
-    const minutes = Math.floor(totalSeconds / 60);
-    const seconds = totalSeconds % 60;
-    return `PT${minutes}M${seconds}S`;
-  }
-
-  function renderClock(widget) {
-    const now = new Date();
+  function renderClock(widget, timestamp) {
+    const minute = Math.floor(timestamp / MINUTE);
+    if (clockMinute === minute) return;
+    clockMinute = minute;
+    const now = new Date(timestamp);
     const clock = widget.querySelector(".x-zen-clock-time");
     clock.dateTime = now.toISOString();
     clock.textContent = CLOCK_FORMATTER.format(now);
@@ -86,12 +74,21 @@
       button.disabled = !stateReady;
     }
 
-    const remainingMs = getRemainingMs();
+    const now = Date.now();
+    const remainingMs = getRemainingMs(now);
     const complete = remainingMs === 0;
-    renderClock(widget);
+    if (complete && state.running) {
+      state = { ...state, endAt: null, remainingMs: 0, running: false };
+      persistState();
+    }
+
+    renderClock(widget, now);
     const timer = widget.querySelector(".x-zen-pomodoro-time");
-    timer.dateTime = formatDuration(remainingMs);
-    timer.textContent = formatTime(remainingMs);
+    const totalSeconds = Math.ceil(remainingMs / SECOND);
+    const minutes = Math.floor(totalSeconds / 60);
+    const seconds = totalSeconds % 60;
+    timer.dateTime = `PT${minutes}M${seconds}S`;
+    timer.textContent = `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
     widget.querySelector(".x-zen-pomodoro-status").textContent = complete
       ? "Done"
       : state.running
@@ -110,46 +107,37 @@
       button.setAttribute("aria-pressed", String(selected));
     }
 
-    if (complete && state.running && !completionSaved) {
-      completionSaved = true;
-      state = { ...state, endAt: null, remainingMs: 0, running: false };
-      persistState();
-    }
+    // Wake at the next visible countdown or clock change, not four times a second.
+    const nextMinute = MINUTE - now % MINUTE;
+    const delay = state.running ? Math.min(nextMinute, remainingMs % SECOND || SECOND) : nextMinute;
+    window.clearTimeout(tickTimer);
+    tickTimer = window.setTimeout(render, delay);
   }
 
   function chooseDuration(durationMinutes) {
     if (!stateReady) return;
     state = createResetState(durationMinutes);
-    completionSaved = false;
     persistState();
     render();
   }
 
   function toggleTimer() {
     if (!stateReady) return;
-    const remainingMs = getRemainingMs();
+    const now = Date.now();
+    const remainingMs = getRemainingMs(now);
 
-    if (state.running) {
+    if (state.running && remainingMs > 0) {
       state = { ...state, endAt: null, remainingMs, running: false };
     } else {
-      const nextRemaining = remainingMs || state.durationMinutes * 60 * SECOND;
+      const nextRemaining = remainingMs || state.durationMinutes * MINUTE;
       state = {
         ...state,
-        endAt: Date.now() + nextRemaining,
+        endAt: now + nextRemaining,
         remainingMs: nextRemaining,
         running: true
       };
     }
 
-    completionSaved = false;
-    persistState();
-    render();
-  }
-
-  function resetTimer() {
-    if (!stateReady) return;
-    state = createResetState(state.durationMinutes);
-    completionSaved = false;
     persistState();
     render();
   }
@@ -192,7 +180,7 @@
       } else if (event.target.closest?.(".x-zen-pomodoro-toggle")) {
         toggleTimer();
       } else if (event.target.closest?.(".x-zen-pomodoro-reset")) {
-        resetTimer();
+        chooseDuration(state.durationMinutes);
       }
     });
 
@@ -212,7 +200,6 @@
       if (stateReady) return;
       stateReady = true;
       state = sanitizeState(result[STORAGE_KEY]);
-      ensureWidget();
       render();
     })
     .catch(() => {
@@ -225,7 +212,6 @@
     if (areaName === "local" && changes[STORAGE_KEY]) {
       stateReady = true;
       state = sanitizeState(changes[STORAGE_KEY].newValue);
-      completionSaved = false;
       render();
     }
   });
@@ -236,13 +222,11 @@
     subtree: true
   });
   bootWidget();
-  tickTimer = window.setInterval(render, 250);
-  window.addEventListener(
-    "pagehide",
-    (event) => {
-      if (event.persisted) return;
-      bootObserver.disconnect();
-      window.clearInterval(tickTimer);
-    }
-  );
+  window.addEventListener("pagehide", (event) => {
+    window.clearTimeout(tickTimer);
+    if (!event.persisted) bootObserver.disconnect();
+  });
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) render();
+  });
 })();

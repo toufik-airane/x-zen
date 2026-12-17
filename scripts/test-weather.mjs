@@ -8,7 +8,7 @@ const forecast = { current: { temperature_2m: 11, apparent_temperature: 10, weat
 const cached = { apparentTemperature: 10, high: 12, low: 7, temperature: 11, updatedAt: Date.now(), weatherCode: 1 };
 const position = { coords: { latitude: 48.8566, longitude: 2.3522 } };
 
-function harness({ stored, fetchImpl = async () => ({ ok: true, json: async () => forecast }) } = {}) {
+function harness({ stored, remove, fetchImpl = async () => ({ ok: true, json: async () => forecast }) } = {}) {
   const calls = { locations: [], fetches: [], writes: [], timers: [], clearedIntervals: 0 };
   let storageListener;
   let click;
@@ -28,7 +28,7 @@ function harness({ stored, fetchImpl = async () => ({ ok: true, json: async () =
     local: {
       async get() { return { weather: stored }; },
       async set(value) { calls.writes.push(value); },
-      async remove() { calls.writes.push(null); }
+      async remove() { calls.writes.push(null); await remove?.(); }
     },
     onChanged: { addListener(listener) { storageListener = listener; } }
   } };
@@ -64,7 +64,9 @@ function harness({ stored, fetchImpl = async () => ({ ok: true, json: async () =
       listener?.callback({ persisted });
       if (listener?.options?.once) listeners.delete("pagehide");
     },
-    click(selector) { click({ target: { closest: (selectors) => selectors.split(", ").includes(selector) } }); },
+    click(selector, isTrusted = true) {
+      click({ isTrusted, target: { closest: (selectors) => selectors.split(", ").includes(selector) } });
+    },
     change(value) { storageListener({ weather: { newValue: value } }, "local"); }
   };
 }
@@ -100,10 +102,14 @@ const cases = {
     assert.equal(h.calls.writes.length, 0);
   },
   async "consent-and-cache"() {
-    const off = harness();
+    const off = harness({ stored: { enabled: false, data: cached } });
     await flush();
+    assert.equal(off.node(".x-zen-weather-consent").hidden, false);
+    assert.equal(off.node(".x-zen-weather-update").hidden, true);
+    off.click(".x-zen-weather-update");
+    off.click(".x-zen-weather-enable", false);
     off.tick();
-    assert.equal(off.calls.locations.length, 0);
+    assert.equal(off.calls.locations.length, 0, "refresh and synthetic clicks cannot grant consent");
     assert.equal(off.calls.fetches.length, 0);
     const fresh = harness({ stored: { enabled: true, data: cached } });
     await flush();
@@ -111,6 +117,31 @@ const cases = {
     assert.equal(fresh.calls.locations.length, 0);
     assert.equal(fresh.calls.fetches.length, 0);
     assert.equal(fresh.node(".x-zen-weather-temperature").textContent, "11°");
+    assert.equal(fresh.node(".x-zen-weather-update").hidden, false);
+    fresh.click(".x-zen-weather-update");
+    assert.equal(fresh.calls.locations.length, 1, "manual refresh is available after consent");
+    fresh.click(".x-zen-weather-disable");
+    fresh.click(".x-zen-weather-update");
+    assert.equal(fresh.calls.locations.length, 1, "refresh cannot undo opt-out");
+  },
+  async "clear-cache-error"() {
+    let fail = true;
+    const h = harness({
+      stored: { enabled: true, data: { ...cached, place: "Paris FR" } },
+      remove: async () => { if (fail) throw new Error("storage unavailable"); }
+    });
+    await flush();
+    h.click(".x-zen-weather-disable");
+    await flush();
+    assert.match(h.status(), /Could not clear cache/);
+    assert.equal(h.node(".x-zen-weather-place").textContent, "");
+    assert.equal(h.node(".x-zen-weather-disable").hidden, false, "opt-out must remain retryable");
+    fail = false;
+    h.click(".x-zen-weather-disable");
+    await flush();
+    assert.equal(h.status(), "Opt in");
+    assert.equal(h.calls.locations.length, 0);
+    assert.deepEqual(h.calls.writes, [null, null]);
   },
   async "location-error"() {
     const h = harness();

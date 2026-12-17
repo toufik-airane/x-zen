@@ -15,12 +15,18 @@
 
   // The sound toggle lives in session storage so it resets each browser
   // session; expose it to content scripts so x.com can render the button.
-  chrome.storage.session.setAccessLevel({
-    accessLevel: "TRUSTED_AND_UNTRUSTED_CONTEXTS"
-  });
+  runSafely(exposeSessionStorage(), "expose the bell setting");
+
+  function exposeSessionStorage() {
+    return chrome.storage.session.setAccessLevel({
+      accessLevel: "TRUSTED_AND_UNTRUSTED_CONTEXTS"
+    });
+  }
 
   function getNextHour(timestamp = Date.now()) {
-    return (Math.floor(timestamp / HOUR_MS) + 1) * HOUR_MS;
+    // Not all local time zones are a whole number of hours from UTC.
+    const localTime = timestamp - new Date(timestamp).getTimezoneOffset() * 60000;
+    return timestamp + HOUR_MS - localTime % HOUR_MS;
   }
 
   function runSafely(task, action) {
@@ -116,12 +122,10 @@
     } else if (message?.type === WAKE_MESSAGE) {
       // Content scripts call this before reading session storage: expose it,
       // confirm, then let the sender retry.
-      chrome.storage.session
-        .setAccessLevel({ accessLevel: "TRUSTED_AND_UNTRUSTED_CONTEXTS" })
-        .then(
-          () => sendResponse(true),
-          () => sendResponse(false)
-        );
+      exposeSessionStorage().then(
+        () => sendResponse(true),
+        () => sendResponse(false)
+      );
       return true;
     }
   });

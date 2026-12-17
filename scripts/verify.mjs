@@ -1,61 +1,38 @@
 import { execFileSync, spawnSync } from "node:child_process";
+import { readdirSync } from "node:fs";
 
+const cwd = new URL("../", import.meta.url);
 const retiredBrandScan = spawnSync(
   "git",
   ["grep", "-I", "-n", "-i", "-E", "x[-_ ]?pimp", "--", "."],
-  { encoding: "utf8" }
+  { cwd, encoding: "utf8" }
 );
 if (retiredBrandScan.status === 0) {
   throw new Error(
     `Retired brand reference found:\n${retiredBrandScan.stdout.trim()}`
   );
 }
+if (retiredBrandScan.error) throw retiredBrandScan.error;
 if (retiredBrandScan.status !== 1) {
   throw new Error(
     `Could not scan for retired brand references:\n${retiredBrandScan.stderr.trim()}`
   );
 }
 
-const sourceFiles = [
-  "shared.js",
-  "background.js",
-  "content.js",
-  "hourly-bell.js",
-  "pomodoro.js",
-  "weather.js",
-  "outline-label.js",
-  "outline.js",
-  "popup.js",
-  "offscreen.js",
-  "scripts/check.mjs",
-  "scripts/capture-store-screenshot.mjs",
-  "scripts/package.mjs",
-  "scripts/test-background.mjs",
-  "scripts/test-content.mjs",
-  "scripts/test-offscreen.mjs",
-  "scripts/test-outline-label.mjs",
-  "scripts/test-weather.mjs",
-  "scripts/verify.mjs"
-];
-
-for (const file of sourceFiles) {
-  execFileSync(process.execPath, ["--check", file], { stdio: "inherit" });
+function runNode(...args) {
+  execFileSync(process.execPath, args, { cwd, stdio: "inherit" });
 }
 
-execFileSync(process.execPath, ["scripts/check.mjs"], { stdio: "inherit" });
-execFileSync(process.execPath, ["scripts/test-background.mjs"], {
-  stdio: "inherit"
-});
-execFileSync(process.execPath, ["scripts/test-content.mjs"], {
-  stdio: "inherit"
-});
-execFileSync(process.execPath, ["scripts/test-offscreen.mjs"], {
-  stdio: "inherit"
-});
-execFileSync(process.execPath, ["scripts/test-outline-label.mjs"], {
-  stdio: "inherit"
-});
-execFileSync(process.execPath, ["scripts/test-weather.mjs"], {
-  stdio: "inherit"
-});
+const scripts = readdirSync(new URL("scripts/", cwd))
+  .filter((file) => file.endsWith(".mjs"))
+  .sort();
+for (const file of readdirSync(cwd)) {
+  if (file.endsWith(".js")) runNode("--check", file);
+}
+for (const file of scripts) runNode("--check", `scripts/${file}`);
+
+runNode("scripts/check.mjs");
+for (const file of scripts) {
+  if (file.startsWith("test-")) runNode(`scripts/${file}`);
+}
 console.log("x-zen verification passed.");

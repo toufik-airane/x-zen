@@ -5,6 +5,16 @@ All notable changes to x-zen are documented here. Versions follow
 
 ## Unreleased
 
+- Require **Share approximate location** before weather refresh can request
+  location. Ignore scripted clicks and allow retrying a failed cache deletion.
+- Reveal controls on pages without a timeline and keep the latest reading
+  settings if the popup changes them during startup.
+- Keep organic posts visible when they quote a promoted post or reuse a
+  previously hidden timeline row.
+- Highlight the selected focus duration and show **Restart** as soon as a
+  session ends, including after restoring a suspended tab.
+- Ring the hourly bell on the local hour in time zones with half-hour or
+  quarter-hour offsets.
 - Keep native X search and suggestions accessible while hiding sidebar modules.
 - Keep search compact directly below the weather widget, following its height
   and matching the left-side components' width and alignment.

@@ -509,7 +509,6 @@ header[role="banner"] [data-testid="SideNav_AccountSwitcher_Button"]
   display: none;
 }
 
-
 .x-zen-outline-track {
   position: relative;
   display: flex;
@@ -588,10 +587,7 @@ header[role="banner"] [data-testid="SideNav_AccountSwitcher_Button"]
 .x-zen-outline-anchor:hover::before,
 .x-zen-outline-anchor:focus-visible::before,
 .x-zen-outline-anchor[data-active="true"]::before {
-  width: 6px;
-  height: 6px;
   background: rgb(29 155 240);
-  box-shadow: none;
   opacity: 1;
 }
 
@@ -606,10 +602,10 @@ header[role="banner"] [data-testid="SideNav_AccountSwitcher_Button"]
   outline-offset: 1px;
 }
 
-#x-zen-pomodoro {
+#x-zen-pomodoro,
+#x-zen-weather {
   position: fixed;
   z-index: 1000;
-  top: 104px;
   left: var(--x-zen-gadget-left, 16px);
   width: var(--x-zen-gadget-width, 200px);
   box-sizing: border-box;
@@ -620,11 +616,11 @@ header[role="banner"] [data-testid="SideNav_AccountSwitcher_Button"]
   backdrop-filter: blur(18px) saturate(115%);
   color: inherit;
   font: 400 13px/1.2 ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  transition: border-color 160ms ease;
 }
 
-#x-zen-pomodoro,
-#x-zen-weather {
-  transition: border-color 160ms ease;
+#x-zen-pomodoro {
+  top: 104px;
 }
 
 #x-zen-pomodoro:hover,
@@ -705,7 +701,7 @@ header[role="banner"] [data-testid="SideNav_AccountSwitcher_Button"]
   font: inherit;
 }
 
-.x-zen-pomodoro-presets button {
+#x-zen-pomodoro .x-zen-pomodoro-presets button {
   flex: 1;
   padding: 6px 3px;
   border-radius: 999px;
@@ -714,7 +710,7 @@ header[role="banner"] [data-testid="SideNav_AccountSwitcher_Button"]
   font-weight: 700;
 }
 
-.x-zen-pomodoro-presets button[aria-pressed="true"] {
+#x-zen-pomodoro .x-zen-pomodoro-presets button[aria-pressed="true"] {
   background: rgb(29 155 240 / 14%);
   color: rgb(29 155 240);
 }
@@ -723,7 +719,7 @@ header[role="banner"] [data-testid="SideNav_AccountSwitcher_Button"]
   gap: 8px;
 }
 
-.x-zen-pomodoro-actions button {
+#x-zen-pomodoro .x-zen-pomodoro-actions button {
   padding: 5px 0;
   color: rgb(29 155 240);
   font-size: 12px;
@@ -755,19 +751,8 @@ header[role="banner"] [data-testid="SideNav_AccountSwitcher_Button"]
 }
 
 #x-zen-weather {
-  position: fixed;
-  z-index: 1000;
   top: 376px;
-  left: var(--x-zen-gadget-left, 16px);
-  width: var(--x-zen-gadget-width, 200px);
-  box-sizing: border-box;
-  padding: 14px;
-  border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
-  border-radius: 16px;
-  background: var(--x-zen-glass, color-mix(in srgb, currentColor 4%, transparent));
-  backdrop-filter: blur(18px) saturate(115%);
-  color: inherit;
-  font: 400 13px/1.3 ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  line-height: 1.3;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -884,24 +869,11 @@ header[role="banner"] [data-testid="SideNav_AccountSwitcher_Button"]
 
   #x-zen-refresh,
   #x-zen-home,
-  #x-zen-sound {
-    transition: none;
-  }
-
+  #x-zen-sound,
   #x-zen-pomodoro,
   #x-zen-weather,
-  #x-zen-outline {
-    transition: none;
-  }
-
-  .x-zen-outline-anchor::before {
-    transition: none;
-  }
-
-  .x-zen-outline-anchor {
-    transition: none;
-  }
-
+  .x-zen-outline-anchor::before,
+  .x-zen-outline-anchor,
   .x-zen-outline-label {
     transition: none;
   }

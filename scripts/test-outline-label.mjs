@@ -7,9 +7,10 @@ const source = await readFile(
   "utf8"
 );
 const context = vm.createContext({ globalThis: {} });
+vm.runInContext(await readFile(new URL("../shared.js", import.meta.url), "utf8"), context);
 vm.runInContext(source, context);
-const { getAnchorLabel, getPostLandmark } =
-  context.globalThis.X_ZEN_OUTLINE_LABELS;
+const { getAnchorLabel } = context.globalThis.X_ZEN_OUTLINE_LABELS;
+const { getPostLandmark } = context.globalThis.X_ZEN;
 
 function createArticle(selectors = {}, cardCandidates = [], landmarks = {}) {
   const articleCard = {

@@ -9,7 +9,7 @@
     'header[role="banner"] [data-testid="SideNav_AccountSwitcher_Button"]';
   let weatherState = { data: null, enabled: false };
   let bootObserver;
-  let loading = false;
+  let clearFailed = false;
   let observedPomodoro;
   let positionFrame;
   let requestRevision = 0;
@@ -120,10 +120,15 @@
     if (!widget) return;
 
     const data = weatherState.data;
+    const loading = Boolean(activeRequest);
     widget.dataset.loading = String(loading);
-    widget.querySelector(".x-zen-weather-consent").hidden = Boolean(data);
+    widget.querySelector(".x-zen-weather-consent").hidden = Boolean(data) || clearFailed;
     widget.querySelector(".x-zen-weather-current").hidden = !data;
-    widget.querySelector(".x-zen-weather-disable").hidden = !weatherState.enabled;
+    widget.querySelector(".x-zen-weather-update").hidden = !weatherState.enabled;
+    widget.querySelector(".x-zen-weather-disable").hidden = !weatherState.enabled && !clearFailed;
+    const place = widget.querySelector(".x-zen-weather-place");
+    place.textContent = data?.place || "";
+    place.hidden = !data?.place;
     widget.querySelector(".x-zen-weather-status").textContent =
       statusMessage || (loading ? "Updating" : data ? relativeUpdateTime(data.updatedAt) : "Opt in");
 
@@ -133,8 +138,6 @@
       widget.querySelector(".x-zen-weather-condition").textContent = describeWeather(data.weatherCode);
       widget.querySelector(".x-zen-weather-range").textContent =
         `H ${Math.round(data.high)}°  L ${Math.round(data.low)}°  Feels ${Math.round(data.apparentTemperature)}°`;
-      widget.querySelector(".x-zen-weather-place").textContent = data.place || "";
-      widget.querySelector(".x-zen-weather-place").hidden = !data.place;
     }
   }
 
@@ -152,8 +155,8 @@
     // Best-effort: a missing city label should never break the forecast.
     try {
       const query = new URLSearchParams({
-        latitude: latitude.toString(),
-        longitude: longitude.toString(),
+        latitude,
+        longitude,
         localityLanguage: "en"
       });
       const response = await fetch(
@@ -175,26 +178,26 @@
   }
 
   async function updateWeather() {
-    if (loading) return;
+    if (!weatherState.enabled || activeRequest) return;
     const requestedRevision = ++requestRevision;
     const controller = new AbortController();
     activeRequest = controller;
     let timeout;
     statusMessage = "";
-    weatherState.enabled = true;
-    loading = true;
     render();
 
     try {
       const position = await getPosition();
       if (requestedRevision !== requestRevision) return;
       timeout = window.setTimeout(() => controller.abort(), 12000);
+      const latitude = position.coords.latitude.toFixed(2);
+      const longitude = position.coords.longitude.toFixed(2);
       const query = new URLSearchParams({
         current: "temperature_2m,apparent_temperature,weather_code",
         daily: "temperature_2m_max,temperature_2m_min",
         forecast_days: "1",
-        latitude: Number(position.coords.latitude.toFixed(2)).toString(),
-        longitude: Number(position.coords.longitude.toFixed(2)).toString(),
+        latitude,
+        longitude,
         temperature_unit: "celsius",
         timezone: "auto"
       });
@@ -212,11 +215,7 @@
         temperature: payload.current?.temperature_2m,
         updatedAt: Date.now(),
         weatherCode: payload.current?.weather_code,
-        place: await lookupPlace(
-          Number(position.coords.latitude.toFixed(2)),
-          Number(position.coords.longitude.toFixed(2)),
-          controller.signal
-        )
+        place: await lookupPlace(latitude, longitude, controller.signal)
       });
       if (!data) throw new Error("Weather response was incomplete");
       if (requestedRevision !== requestRevision) return;
@@ -232,22 +231,34 @@
     } finally {
       window.clearTimeout(timeout);
       if (requestedRevision === requestRevision) {
-        loading = false;
         activeRequest = undefined;
         render();
       }
     }
   }
 
-  async function disableWeather() {
+  function applyStoredWeather(value) {
     requestRevision += 1;
     activeRequest?.abort();
     activeRequest = undefined;
     statusMessage = "";
-    loading = false;
-    weatherState = { data: null, enabled: false };
+    clearFailed = false;
+    const enabled = value?.enabled === true;
+    weatherState = { enabled, data: enabled ? sanitizeData(value.data) : null };
     render();
-    await chrome.storage.local.remove(STORAGE_KEY).catch(() => {});
+  }
+
+  async function disableWeather() {
+    applyStoredWeather();
+    const revision = requestRevision;
+    try {
+      await chrome.storage.local.remove(STORAGE_KEY);
+    } catch {
+      if (revision !== requestRevision) return;
+      clearFailed = true;
+      statusMessage = "Could not clear cache. Retry Turn off.";
+      render();
+    }
   }
 
   function ensureWidget() {
@@ -260,7 +271,7 @@
     widget.innerHTML = `
       <div class="x-zen-weather-heading">
         <strong>Weather</strong>
-        <button type="button" class="x-zen-weather-update" aria-label="Update local weather">↻</button>
+        <button type="button" class="x-zen-weather-update" aria-label="Update local weather" hidden>↻</button>
       </div>
       <div class="x-zen-weather-consent">
         <p>x-zen rounds your browser location and sends it to Open-Meteo for the forecast and to BigDataCloud for an approximate city label. Coordinates are not stored.</p>
@@ -282,9 +293,14 @@
       </div>
     `;
     widget.addEventListener("click", (event) => {
+      // The host page can dispatch synthetic clicks on content-script controls.
+      if (!event.isTrusted) return;
       if (event.target.closest?.(".x-zen-weather-disable")) {
         disableWeather();
-      } else if (event.target.closest?.(".x-zen-weather-enable, .x-zen-weather-update")) {
+      } else if (event.target.closest?.(".x-zen-weather-enable")) {
+        weatherState.enabled = true;
+        updateWeather();
+      } else if (event.target.closest?.(".x-zen-weather-update")) {
         updateWeather();
       }
     });
@@ -302,12 +318,7 @@
     .get(STORAGE_KEY)
     .then((result) => {
       if (initialLoadRevision !== requestRevision) return;
-      weatherState = {
-        data: sanitizeData(result[STORAGE_KEY]?.data),
-        enabled: result[STORAGE_KEY]?.enabled === true
-      };
-      bootWidgets();
-      render();
+      applyStoredWeather(result[STORAGE_KEY]);
       if (
         weatherState.enabled &&
         (!weatherState.data || Date.now() - weatherState.data.updatedAt >= STALE_AFTER_MS)
@@ -319,16 +330,7 @@
 
   chrome.storage.onChanged.addListener((changes, areaName) => {
     if (areaName !== "local" || !changes[STORAGE_KEY]) return;
-    requestRevision += 1;
-    activeRequest?.abort();
-    activeRequest = undefined;
-    statusMessage = "";
-    loading = false;
-    weatherState = {
-      data: sanitizeData(changes[STORAGE_KEY].newValue?.data),
-      enabled: changes[STORAGE_KEY].newValue?.enabled === true
-    };
-    render();
+    applyStoredWeather(changes[STORAGE_KEY].newValue);
   });
 
   bootObserver = new MutationObserver(bootWidgets);
@@ -355,7 +357,7 @@
     if (
       weatherState.enabled &&
       weatherState.data &&
-      !loading &&
+      !activeRequest &&
       Date.now() - weatherState.data.updatedAt >= STALE_AFTER_MS
     ) {
       updateWeather();
