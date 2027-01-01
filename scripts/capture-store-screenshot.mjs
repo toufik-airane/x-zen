@@ -87,9 +87,12 @@ await send("Runtime.evaluate", {
       html[data-x-zen-store-capture="true"] [data-app-frame-nav] img,
       html[data-x-zen-store-capture="true"] main img { opacity: 0 !important; }
       html[data-x-zen-store-capture="true"] [aria-label="Account menu"],
-      html[data-x-zen-store-capture="true"] #x-zen-weather,
       html[data-x-zen-store-capture="true"] [data-app-frame] main div:has(+ ul > li[data-index]) > button {
         visibility: hidden !important;
+      }
+      /* Search follows the weather card's height, so remove the card entirely. */
+      html[data-x-zen-store-capture="true"] #x-zen-weather {
+        display: none !important;
       }
       html[data-x-zen-store-capture="true"] [data-testid*="UserAvatar-Container"] {
         background: rgb(63 63 70) !important;

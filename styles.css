@@ -694,7 +694,8 @@ header[role="banner"] [data-testid="SideNav_AccountSwitcher_Button"]
 
 .x-zen-clock-time {
   flex: none;
-  font-size: clamp(28px, 2.7vw, 36px);
+  /* Scale with the rail, not the viewport: "10:34 PM" must fit a 136px card. */
+  font-size: clamp(22px, calc(var(--x-zen-gadget-width, 200px) * 0.145), 36px);
   line-height: 1;
   font-variant-numeric: tabular-nums;
   font-weight: 700;

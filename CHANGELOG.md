@@ -3,6 +3,10 @@
 All notable changes to x-zen are documented here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- Scale the clock with the side rail so the time fits narrow windows.
+
 ## 1.3.0 — 2027-01-01
 
 - Hide search below 1,072 pixels with the other side tools instead of floating
