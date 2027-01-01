@@ -122,7 +122,9 @@ assert.match(styles, /rgb\(73 108 137\)/);
 assert.match(styles, /#x-zen-refresh::before/);
 assert.match(styles, /width: 40px/);
 assert.match(styles, /isolation: isolate/);
-assert.match(styles, /background: rgb\(239 243 244 \/ 10%\)/);
+assert.match(styles, /background: var\(--x-zen-glass-hover, rgb\(239 243 244 \/ 10%\)\)/);
+assert.match(styles, /--x-zen-glass-border/);
+assert.match(styles, /SearchBox_Search_Input_label/);
 assert.match(
   styles,
   /var\(--x-zen-gadget-left, 16px\)[\s\S]*var\(--x-zen-gadget-width, 200px\) - 46px/
@@ -146,7 +148,7 @@ assert.match(
   /#x-zen-sound \{[\s\S]*var\(--x-zen-gadget-left, 16px\)[\s\S]*var\(--x-zen-gadget-width, 200px\) - 98px/
 );
 assert.match(styles, /#x-zen-pomodoro \{[\s\S]*top: 104px/);
-assert.match(styles, /backdrop-filter: blur\(12px\)/);
+assert.match(styles, /backdrop-filter: var\(--x-zen-glass-blur/);
 assert.match(styles, /AppTabBar_Home_Link/);
 assert.match(styles, /background: transparent/);
 assert.match(styles, /margin-left: -88px !important/);

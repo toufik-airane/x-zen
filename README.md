@@ -16,7 +16,7 @@
 2. Click an excerpt or article title in the outline on the right to jump to that post. On the Home timeline, click **Home** to return to the top without refreshing. Click again to load new posts.
 3. Under **Focus**, choose **15**, **30**, or **45** minutes and click **Start**. The Pomodoro timer stays in sync across X tabs and reloads. Click the speaker next to **Home** to hear a singing bowl on the hour until you quit Chrome.
 
-In windows narrower than 1,072 px, x-zen hides the timer, weather, and outline to leave more room for posts.
+In windows narrower than 1,072 px, x-zen hides the timer, weather, outline, and search to leave more room for posts. Press `/` there to search from X's Explore page.
 
 ## Keyboard shortcuts
 

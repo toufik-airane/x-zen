@@ -3,6 +3,22 @@
 All notable changes to x-zen are documented here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- Hide search below 1,072 pixels with the other side tools instead of floating
+  it over posts with its suggestions cut off at the bottom of the window. `/`
+  opens Explore search there, as it does when X renders no sidebar.
+- Fit search suggestions between the field and the bottom of the window so the
+  whole list scrolls into view.
+- Enlarge the clock and shrink the focus countdown.
+- Give the focus, weather, and search frames one translucent green glass,
+  including the suggestion list, and restore it on X's renamed search field.
+- Read the feed, its sticky header, and the composer on one green paper, and
+  share a hairline, elevation shadow, blur, and hover timing across frames.
+- Reopen search suggestions when the focused field is clicked again after
+  Escape closed them.
+- Center the 15, 30, and 45 focus presets.
+
 ## 1.2.0 — 2026-12-17
 
 - Require **Share approximate location** before weather refresh can request

@@ -14,10 +14,15 @@ function createContentHarness({
   posts = [],
   marked = new Set(),
   scrollY = 0,
+  searchFieldRendered,
   setCooldown = () => {},
   loadSettings = async () => ({})
 } = {}) {
   let documentClickHandler;
+  let documentMouseDownHandler;
+  let exploreClicks = 0;
+  let searchBlurs = 0;
+  let searchFocuses = 0;
   let storageListener;
   let feed;
   let homeClicks = 0;
@@ -53,6 +58,20 @@ function createContentHarness({
       }
     }
   };
+  const exploreLink = {
+    click() { exploreClicks += 1; }
+  };
+  const searchField = {
+    expanded: false,
+    blur() { searchBlurs += 1; },
+    focus() { searchFocuses += 1; },
+    getAttribute(name) {
+      assert.equal(name, "aria-expanded");
+      return this.expanded ? "true" : null;
+    },
+    getClientRects() { return searchFieldRendered ? [{}] : []; },
+    matches(selector) { return selector === '[role="search"] input'; }
+  };
   const documentElement = {
     dataset: {},
     nodeType: 1,
@@ -64,12 +83,17 @@ function createContentHarness({
     documentElement,
     addEventListener(type, handler) {
       if (type === "click") documentClickHandler = handler;
+      if (type === "mousedown") documentMouseDownHandler = handler;
     },
     querySelector(selector) {
       if (selector.includes('data-testid="pillLabel"')) {
         return pendingPostsLabel;
       }
       if (selector.includes("AppTabBar_Home_Link")) return homeLink;
+      if (selector.includes("AppTabBar_Explore_Link")) return exploreLink;
+      if (selector === '[role="search"] input') {
+        return searchFieldRendered === undefined ? null : searchField;
+      }
       if (selector.includes("primaryColumn")) return feed;
       if (document.body && selector.startsWith("#x-zen-")) {
         return { dataset: {}, setAttribute() {}, removeAttribute() {} };
@@ -136,9 +160,11 @@ function createContentHarness({
     reload() { reloads += 1; }
   };
 
+  class Element {}
+  Object.setPrototypeOf(searchField, Element.prototype);
   const context = vm.createContext({
     URL,
-    Element: class Element {},
+    Element,
     MutationObserver,
     chrome,
     document,
@@ -168,6 +194,31 @@ function createContentHarness({
     get scrollY() { return window.scrollY; },
     get adScans() { return adScans; },
     get homeClicks() { return homeClicks; },
+    get exploreClicks() { return exploreClicks; },
+    get searchBlurs() { return searchBlurs; },
+    get searchFocuses() { return searchFocuses; },
+    pressSearchField({ focused = true, expanded = false, button = 0 } = {}) {
+      searchField.expanded = expanded;
+      document.activeElement = focused ? searchField : null;
+      documentMouseDownHandler({ button, target: searchField });
+    },
+    renderSearchField() { searchFieldRendered = true; },
+    pressKey(key, modifiers = {}) {
+      let prevented = false;
+      windowListeners.get("keydown")({
+        altKey: false,
+        ctrlKey: false,
+        key,
+        metaKey: false,
+        repeat: false,
+        shiftKey: false,
+        target: {},
+        preventDefault() { prevented = true; },
+        stopImmediatePropagation() {},
+        ...modifiers
+      });
+      return prevented;
+    },
     invalidate() { chrome.runtime.id = undefined; },
     navigate(path, type = "currententrychange") {
       location.pathname = path;
@@ -358,6 +409,29 @@ assert.equal(
   "false",
   "history navigation without DOM mutations must clear media-viewer styling"
 );
+
+const hiddenSearch = createContentHarness({ searchFieldRendered: false });
+assert.equal(hiddenSearch.pressKey("/"), true, "a hidden search field routes / to Explore");
+assert.equal(hiddenSearch.exploreClicks, 1);
+assert.equal(hiddenSearch.searchFocuses, 0, "a hidden field must not take focus");
+hiddenSearch.renderSearchField();
+hiddenSearch.mutate();
+assert.equal(hiddenSearch.searchFocuses, 1, "the Explore field takes focus once rendered");
+hiddenSearch.mutate();
+assert.equal(hiddenSearch.searchFocuses, 1, "later mutations must not refocus search");
+const visibleSearch = createContentHarness({ searchFieldRendered: true });
+assert.equal(visibleSearch.pressKey("/"), false, "X keeps / when its field is visible");
+assert.equal(visibleSearch.exploreClicks, 0);
+const noSearch = createContentHarness();
+assert.equal(noSearch.pressKey("/"), false, "pages without a search field leave / to X");
+
+const repeatClick = createContentHarness({ searchFieldRendered: true });
+repeatClick.pressSearchField({ focused: true, expanded: false });
+assert.equal(repeatClick.searchBlurs, 1, "clicking a focused field with closed suggestions drops focus so X reopens them");
+repeatClick.pressSearchField({ focused: true, expanded: true });
+repeatClick.pressSearchField({ focused: false });
+repeatClick.pressSearchField({ focused: true, button: 2 });
+assert.equal(repeatClick.searchBlurs, 1, "open suggestions, unfocused fields, and other buttons are left to X");
 
 const pendingRoute = createContentHarness();
 await pendingRoute.clickHome();

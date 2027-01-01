@@ -46,12 +46,38 @@ html[data-x-zen-hide-right-rail="true"] :is([data-app-frame] main + aside, [data
   margin: 0 !important;
   background: transparent !important;
 
-  & :is([data-slot="xds-combobox-input-group"], [data-testid="SearchBox_Search_Container"]) {
+  /* X's legacy field dropped its container test id; its pill is the form's
+     first grandchild. Keep one glass for the field and its suggestions. */
+  & :is([data-slot="xds-combobox-input-group"], [data-testid="SearchBox_Search_Container"]),
+  & > div > div:has([data-testid="SearchBox_Search_Input_label"]) {
     min-height: 40px;
-    background-color: var(--x-zen-glass) !important;
+    box-sizing: border-box;
+    border: 1px solid var(--x-zen-glass-border) !important;
     border-radius: 999px !important;
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 12%, transparent);
-    backdrop-filter: blur(12px);
+    background-color: var(--x-zen-glass) !important;
+    box-shadow: var(--x-zen-shadow) !important;
+    backdrop-filter: var(--x-zen-glass-blur);
+    transition: border-color var(--x-zen-ease), background-color var(--x-zen-ease);
+  }
+
+  &:hover :is([data-slot="xds-combobox-input-group"], [data-testid="SearchBox_Search_Container"]),
+  &:hover > div > div:has([data-testid="SearchBox_Search_Input_label"]) {
+    border-color: var(--x-zen-glass-border-strong) !important;
+  }
+
+  /* The legacy popup wraps suggestions or the empty-state hint in a black box. */
+  & > div > div:not(:has([data-testid="SearchBox_Search_Input_label"])) {
+    border: 1px solid var(--x-zen-glass-border) !important;
+    border-radius: 16px !important;
+    background-color: var(--x-zen-glass) !important;
+    box-shadow: var(--x-zen-shadow) !important;
+    backdrop-filter: var(--x-zen-glass-blur);
+    animation: x-zen-pop-in 140ms ease;
+  }
+
+  & [role="listbox"] {
+    background-color: transparent !important;
+    box-shadow: none !important;
   }
 
   &:focus-within {
@@ -74,19 +100,23 @@ html[data-x-zen-hide-right-rail="true"] :is([data-app-frame] main + aside, [data
   opacity: 1;
 }
 
+/* X sizes suggestions for its own sidebar position; the fixed field sits lower,
+   so fit the list between the 44px field and the viewport bottom instead. */
+html[data-x-zen-hide-right-rail="true"] :is([data-app-frame] main + aside, [data-testid="sidebarColumn"]) [role="search"] [role="listbox"] {
+  max-height: calc(100dvh - var(--x-zen-search-top, 440px) - 60px) !important;
+  overflow-y: auto !important;
+}
+
 html[data-x-zen-hide-right-rail="true"][data-x-zen-media-viewer="true"] :is([data-app-frame] main + aside, [data-testid="sidebarColumn"]):has([role="search"]) {
   display: none !important;
 }
 
-/* Over the feed, give the floating search field a stronger tint. */
+/* Smaller windows hide search with the other side tools rather than floating
+   it over posts. X's "/" shortcut opens Explore search there, as it already
+   does below X's own sidebar breakpoint. */
 @media (max-width: 1071px) {
   html[data-x-zen-hide-right-rail="true"] :is([data-app-frame] main + aside, [data-testid="sidebarColumn"]):has([role="search"]) {
-    --x-zen-glass: color-mix(in srgb, var(--x-bg-primary, Canvas) 78%, transparent);
-    top: auto !important;
-    bottom: 76px !important;
-    left: auto !important;
-    right: 16px !important;
-    width: min(240px, calc(100vw - 32px)) !important;
+    display: none !important;
   }
 }
 
@@ -126,16 +156,30 @@ html[data-x-zen-hide-right-rail="true"] {
     16px,
     calc(var(--x-zen-gutter) - var(--x-zen-gadget-width) - var(--x-zen-rail-gap))
   );
-  --x-zen-paper: color-mix(in srgb, var(--x-bg-primary, Canvas) 84%, transparent);
-  --x-zen-glass: var(--x-zen-paper);
+  /* One material family: the feed reads on "paper", every floating frame
+     (cards, search, suggestions, buttons) on the lighter "glass", with a
+     shared hairline, elevation shadow, blur, and motion timing. */
+  --x-zen-paper: color-mix(in srgb, var(--x-bg-primary, Canvas) 78%, rgb(46 158 96 / 45%));
+  --x-zen-glass: color-mix(in srgb, var(--x-zen-paper) 62%, rgb(46 158 96 / 45%));
+  --x-zen-glass-hover: color-mix(in srgb, var(--x-zen-paper) 52%, rgb(46 158 96 / 55%));
+  --x-zen-glass-border: rgb(134 230 178 / 22%);
+  --x-zen-glass-border-strong: rgb(134 230 178 / 42%);
+  --x-zen-glass-blur: blur(18px) saturate(115%);
+  --x-zen-shadow-color: rgb(0 0 0 / 26%);
+  --x-zen-shadow: 0 10px 30px var(--x-zen-shadow-color);
+  --x-zen-ease: 160ms ease;
   --x-zen-muted: color-mix(in srgb, currentColor 72%, transparent);
 }
 
 /* Follow X's color scheme, not the OS preference. Older Chrome uses the theme tint. */
 @supports (color: light-dark(white, black)) {
   html[data-x-zen-hide-right-rail="true"] {
-    --x-zen-paper: light-dark(rgb(255 255 255 / 86%), rgb(0 0 0 / 18%));
-    --x-zen-glass: light-dark(rgb(255 255 255 / 80%), rgb(239 243 244 / 6%));
+    --x-zen-paper: light-dark(rgb(244 252 247 / 90%), rgb(8 22 15 / 52%));
+    --x-zen-glass: light-dark(rgb(226 246 234 / 84%), rgb(46 158 96 / 22%));
+    --x-zen-glass-hover: light-dark(rgb(210 240 222 / 92%), rgb(46 158 96 / 32%));
+    --x-zen-glass-border: light-dark(rgb(40 140 90 / 32%), rgb(134 230 178 / 22%));
+    --x-zen-glass-border-strong: light-dark(rgb(40 140 90 / 52%), rgb(134 230 178 / 42%));
+    --x-zen-shadow-color: light-dark(rgb(20 60 40 / 14%), rgb(0 0 0 / 26%));
   }
 }
 
@@ -183,12 +227,20 @@ html[data-x-zen-hide-right-rail="true"] [data-app-frame] div:has(> main) {
 html[data-x-zen-hide-right-rail="true"] :is([data-app-frame] main, [data-testid="primaryColumn"]) {
   min-height: 100dvh;
   background-color: var(--x-zen-paper) !important;
-  border-inline-color: color-mix(in srgb, currentColor 9%, transparent) !important;
+  border-inline-color: var(--x-zen-glass-border) !important;
 }
 
-html[data-x-zen-hide-right-rail="true"] [data-app-frame] main .x-page-header-surface::before {
-  background-color: color-mix(in srgb, var(--x-bg-primary, Canvas) 72%, transparent) !important;
-  backdrop-filter: blur(18px) saturate(115%);
+/* Sticky page headers sit on the same paper as the feed, not X's black bar. */
+html[data-x-zen-hide-right-rail="true"] [data-app-frame] main .x-page-header-surface::before,
+html[data-x-zen-hide-right-rail="true"] [data-testid="primaryColumn"] > div > div:first-child > div:first-child {
+  background-color: var(--x-zen-paper) !important;
+  backdrop-filter: var(--x-zen-glass-blur) !important;
+}
+
+/* The composer and its sticky toolbar paint black boxes over that paper. */
+html[data-x-zen-hide-right-rail="true"] [data-testid="primaryColumn"] > div > div:has([data-testid="toolBar"]),
+html[data-x-zen-hide-right-rail="true"] [data-testid="primaryColumn"] div:has(> div > div > [data-testid="toolBar"]) {
+  background-color: transparent !important;
 }
 
 [data-app-frame-nav],
@@ -396,15 +448,14 @@ header[role="banner"] [data-testid="SideNav_AccountSwitcher_Button"]
   width: 40px;
   height: 40px;
   box-sizing: border-box;
-  border: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+  border: 1px solid var(--x-zen-glass-border, color-mix(in srgb, currentColor 14%, transparent));
   border-radius: inherit;
   background: var(--x-zen-glass, color-mix(in srgb, currentColor 6%, transparent));
-  backdrop-filter: blur(12px) saturate(130%);
-  box-shadow: none;
+  backdrop-filter: var(--x-zen-glass-blur, blur(12px) saturate(130%));
+  box-shadow: var(--x-zen-shadow, none);
   content: "";
   pointer-events: none;
-  transition: background 140ms ease, border-color 140ms ease,
-    box-shadow 140ms ease;
+  transition: background var(--x-zen-ease, 140ms ease), border-color var(--x-zen-ease, 140ms ease);
 }
 
 #x-zen-refresh {
@@ -446,9 +497,8 @@ header[role="banner"] [data-testid="SideNav_AccountSwitcher_Button"]
 #x-zen-refresh:hover::before,
 #x-zen-home:hover::before,
 #x-zen-sound:hover::before {
-  border-color: rgb(239 243 244 / 18%);
-  background: rgb(239 243 244 / 10%);
-  box-shadow: none;
+  border-color: var(--x-zen-glass-border-strong, rgb(239 243 244 / 18%));
+  background: var(--x-zen-glass-hover, rgb(239 243 244 / 10%));
 }
 
 #x-zen-refresh:active,
@@ -610,13 +660,14 @@ header[role="banner"] [data-testid="SideNav_AccountSwitcher_Button"]
   width: var(--x-zen-gadget-width, 200px);
   box-sizing: border-box;
   padding: 14px;
-  border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  border: 1px solid var(--x-zen-glass-border, color-mix(in srgb, currentColor 18%, transparent));
   border-radius: 16px;
   background: var(--x-zen-glass, color-mix(in srgb, currentColor 4%, transparent));
-  backdrop-filter: blur(18px) saturate(115%);
+  box-shadow: var(--x-zen-shadow, none);
+  backdrop-filter: var(--x-zen-glass-blur, blur(18px) saturate(115%));
   color: inherit;
   font: 400 13px/1.2 ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  transition: border-color 160ms ease;
+  transition: border-color var(--x-zen-ease, 160ms ease);
 }
 
 #x-zen-pomodoro {
@@ -627,7 +678,7 @@ header[role="banner"] [data-testid="SideNav_AccountSwitcher_Button"]
 #x-zen-pomodoro:focus-within,
 #x-zen-weather:hover,
 #x-zen-weather:focus-within {
-  border-color: color-mix(in srgb, currentColor 28%, transparent);
+  border-color: var(--x-zen-glass-border-strong, color-mix(in srgb, currentColor 28%, transparent));
 }
 
 .x-zen-clock {
@@ -643,7 +694,8 @@ header[role="banner"] [data-testid="SideNav_AccountSwitcher_Button"]
 
 .x-zen-clock-time {
   flex: none;
-  font-size: 21px;
+  font-size: clamp(28px, 2.7vw, 36px);
+  line-height: 1;
   font-variant-numeric: tabular-nums;
   font-weight: 700;
   letter-spacing: -0.04em;
@@ -680,8 +732,8 @@ header[role="banner"] [data-testid="SideNav_AccountSwitcher_Button"]
 
 #x-zen-pomodoro .x-zen-pomodoro-time {
   display: block;
-  margin: 15px 0 13px;
-  font-size: clamp(24px, 2.4vw, 32px);
+  margin: 12px 0 10px;
+  font-size: 20px;
   font-variant-numeric: tabular-nums;
   font-weight: 700;
   letter-spacing: -0.04em;
@@ -706,6 +758,8 @@ header[role="banner"] [data-testid="SideNav_AccountSwitcher_Button"]
   padding: 6px 3px;
   border-radius: 999px;
   color: rgb(113 118 123);
+  /* X resets buttons to text-align: start. */
+  text-align: center;
   font-size: 11px;
   font-weight: 700;
 }
@@ -855,6 +909,11 @@ header[role="banner"] [data-testid="SideNav_AccountSwitcher_Button"]
   animation: x-zen-shake 380ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
 }
 
+@keyframes x-zen-pop-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+
 @keyframes x-zen-shake {
   10%, 90% { transform: translateX(-2px); }
   20%, 80% { transform: translateX(4px); }
@@ -863,7 +922,8 @@ header[role="banner"] [data-testid="SideNav_AccountSwitcher_Button"]
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .x-zen-shake {
+  .x-zen-shake,
+  html[data-x-zen-hide-right-rail="true"] :is([data-app-frame] main + aside, [data-testid="sidebarColumn"]) [role="search"] > div > div:not(:has([data-testid="SearchBox_Search_Input_label"])) {
     animation: none;
   }
 

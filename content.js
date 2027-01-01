@@ -7,6 +7,9 @@
   const BACKGROUND_ASSET_PATH = "assets/backgrounds/peaceful-plants.jpg";
   const HOME_LINK_SELECTOR =
     'a[data-testid="AppTabBar_Home_Link"], a[href="/home"][role="link"], nav[aria-label="Primary"] a[href="/home"]';
+  const EXPLORE_LINK_SELECTOR =
+    'a[data-testid="AppTabBar_Explore_Link"], a[href="/explore"][role="link"], nav[aria-label="Primary"] a[href="/explore"]';
+  const SEARCH_FIELD_SELECTOR = '[role="search"] input';
   const NEW_POSTS_PILL_SELECTOR =
     '[data-testid="primaryColumn"] [data-testid="pillLabel"]';
   const HOME_BUTTON_ID = "x-zen-home";
@@ -65,6 +68,8 @@
   let revealFrame;
   let waitingForNewPosts = false;
   let newPostsWaitTimer;
+  let waitingForSearchField = false;
+  let searchFieldWaitTimer;
   let settingsChanged = false;
 
   function isExtensionContextAlive() {
@@ -368,6 +373,54 @@
     );
   }
 
+  function clearSearchFieldWait() {
+    waitingForSearchField = false;
+    window.clearTimeout(searchFieldWaitTimer);
+    searchFieldWaitTimer = undefined;
+  }
+
+  function focusSearchField() {
+    const field = document.querySelector(SEARCH_FIELD_SELECTOR);
+    if (!field || field.getClientRects().length === 0) return false;
+    clearSearchFieldWait();
+    field.focus();
+    return true;
+  }
+
+  // X shows suggestions on focus only. After Escape the field keeps focus, so
+  // a second click would do nothing; drop focus so the click restores it.
+  function handleSearchMouseDown(event) {
+    const field = event.target;
+    if (
+      event.button !== 0 ||
+      field !== document.activeElement ||
+      !(field instanceof Element) ||
+      !field.matches(SEARCH_FIELD_SELECTOR) ||
+      field.getAttribute("aria-expanded") === "true"
+    ) {
+      return;
+    }
+    field.blur();
+  }
+
+  // X's "/" focuses its sidebar field. Narrow windows hide that field, so
+  // open Explore search instead, as X does when it renders no sidebar.
+  function handleSearchShortcut(event) {
+    const field = document.querySelector(SEARCH_FIELD_SELECTOR);
+    if (!field || field.getClientRects().length > 0) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    const exploreLink = document.querySelector(EXPLORE_LINK_SELECTOR);
+    if (!exploreLink) {
+      location.assign("/explore");
+      return;
+    }
+    clearSearchFieldWait();
+    waitingForSearchField = true;
+    searchFieldWaitTimer = window.setTimeout(clearSearchFieldWait, HOME_COOLDOWN_MS);
+    exploreLink.click();
+  }
+
   function clickPomodoroControl(selector) {
     const control = document.querySelector(`#x-zen-pomodoro ${selector}`);
     if (!control) return false;
@@ -377,15 +430,18 @@
 
   function handleKeyboardShortcut(event) {
     if (
-      !event.altKey ||
       event.ctrlKey ||
       event.metaKey ||
-      event.shiftKey ||
       event.repeat ||
       isEditableTarget(event.target)
     ) {
       return;
     }
+    if (!event.altKey) {
+      if (event.key === "/") handleSearchShortcut(event);
+      return;
+    }
+    if (event.shiftKey) return;
 
     let handled = false;
 
@@ -463,6 +519,7 @@
     updateMediaViewerState();
     ensureInterfaceControls();
     if (waitingForNewPosts) refreshPendingPosts();
+    if (waitingForSearchField) focusSearchField();
     if (adScanFrame === undefined) {
       adScanFrame = window.requestAnimationFrame(markPromotedPosts);
     }
@@ -493,10 +550,12 @@
   window.navigation?.addEventListener("currententrychange", handleNavigation);
 
   document.addEventListener("click", handleHomeClick, true);
+  document.addEventListener("mousedown", handleSearchMouseDown, true);
   window.addEventListener("keydown", handleKeyboardShortcut, true);
   window.addEventListener("pagehide", () => {
     clearRevealTimers();
     clearNewPostsWait();
+    clearSearchFieldWait();
     window.cancelAnimationFrame(revealFrame);
     revealFrame = undefined;
     window.cancelAnimationFrame(adScanFrame);
