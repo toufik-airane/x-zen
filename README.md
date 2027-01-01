@@ -36,7 +36,7 @@ Weather is off by default. If you choose **Share approximate location**, x-zen r
 
 ## Run from source
 
-Current version: **1.2.0**. This guide shows the source version, which may be newer than the Chrome Web Store release.
+Current version: **1.3.0**. This guide shows the source version, which may be newer than the Chrome Web Store release.
 
 Clone this repository and open `chrome://extensions`. Enable **Developer mode**, click **Load unpacked**, and select the `x-zen` folder. Reload X.com. No build step is required.
 

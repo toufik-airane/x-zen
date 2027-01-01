@@ -3,7 +3,7 @@
 All notable changes to x-zen are documented here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 1.3.0 — 2027-01-01
 
 - Hide search below 1,072 pixels with the other side tools instead of floating
   it over posts with its suggestions cut off at the bottom of the window. `/`
