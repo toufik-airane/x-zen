@@ -8,6 +8,7 @@
     <meta property="og:description" content="Reduce noise, keep focus tools close, and control your desktop X.com feed.">
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://toufik-airane.github.io/x-zen/">
+    <meta property="og:image" content="https://toufik-airane.github.io/x-zen/images/feed.png">
     <link rel="icon" href="icon.svg" type="image/svg+xml">
     <title>x-zen — A calmer X.com feed</title>
     <style>
@@ -116,6 +117,27 @@
         outline-offset: 3px;
       }
 
+      .preview {
+        margin: 0 0 44px;
+      }
+
+      .preview img {
+        display: block;
+        width: 100%;
+        height: auto;
+        border: 1px solid rgb(209 250 229 / 13%);
+        border-radius: 20px;
+        background: rgb(7 16 13);
+        box-shadow: 0 32px 100px rgb(0 0 0 / 24%);
+      }
+
+      .preview figcaption {
+        margin-top: 12px;
+        color: #75827d;
+        font-size: 14px;
+        text-align: center;
+      }
+
       .policy {
         padding: clamp(26px, 6vw, 52px);
         border: 1px solid rgb(209 250 229 / 13%);
@@ -206,6 +228,11 @@
           </nav>
         </div>
       </header>
+
+      <figure class="preview">
+        <img src="images/feed.png" width="2040" height="1296" alt="x-zen on a sample timeline: clock, focus timer, weather, and search in a translucent green rail on the left, the centered feed, and a post outline on the right">
+        <figcaption>The Home timeline with x-zen's side tools and post outline.</figcaption>
+      </figure>
 
       <section class="policy" aria-labelledby="privacy-title">
         <h2 id="privacy-title">Privacy Policy</h2>
