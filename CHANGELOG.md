@@ -6,6 +6,7 @@ All notable changes to x-zen are documented here. Versions follow
 ## Unreleased
 
 - Scale the clock with the side rail so the time fits narrow windows.
+- Dress the settings popup in the same translucent green glass as the feed.
 
 ## 1.3.0 — 2027-01-01
 
